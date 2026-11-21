@@ -26,3 +26,4 @@ After each finished piece: `#print axioms`, `grep -c sorry`, commit, add a line 
 ## Log
 
 - 2026-11-22: `NormParity.lean` (algebraic core of the norm-parity lemma) and `Order17.lean` (`no_odd_size`) done, no sorry.
+- 2026-11-22: Plane.lean (definition, N N^T = nI+J), Collineation.lean (f ≡ v mod p; fixed points on a fixed line ≡ n+1; #fixed points = #fixed lines), no sorry.
