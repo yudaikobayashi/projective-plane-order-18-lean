@@ -100,6 +100,104 @@ theorem orth0_theta (hn : C.Normal) (h10 : C.s 1 0 = 0) (h20 : C.s 2 0 = 0) :
     unfold theta
     rw [this]; exact h20
 
+/-- The row function `g_i(x) = α_j` for `x ∈ f_ij`, and `g_i(0) = 0`. -/
+noncomputable def rowFun (hn : C.Normal) (i : Fin 17) (x : ZMod 17) : ZMod 17 :=
+  if x = 0 then 0 else C.s 1 (col hn i x)
+
+lemma rowFun_zero (hn : C.Normal) (i : Fin 17) : rowFun hn i 0 = 0 := by simp [rowFun]
+
+lemma rowFun_of_mem (hn : C.Normal) {i j : Fin 17} {x : ZMod 17} (hx : x ∈ C.f i j) :
+    rowFun hn i x = C.s 1 j := by
+  have hx0 : x ≠ 0 := fun h => zero_notMem_f hn i j (h ▸ hx)
+  unfold rowFun
+  rw [if_neg hx0, col_eq hn i hx]
+
+lemma rowFun_eq_iff (hn : C.Normal) {i : Fin 17} {x y : ZMod 17} (hx : x ≠ 0) (hy : y ≠ 0) :
+    rowFun hn i x = rowFun hn i y ↔ col hn i x = col hn i y := by
+  unfold rowFun
+  rw [if_neg hx, if_neg hy]
+  exact ⟨fun h => (bijective_s1 hn).1 h, fun h => by rw [h]⟩
+
+theorem row_R1 (hn : C.Normal) (i : Fin 17) : R1 (rowFun hn i) := by
+  intro d hd
+  obtain ⟨⟨j, t⟩, ⟨ht1, ht2⟩, huniq⟩ := C.ident_I i d hd
+  have ht0 : t ≠ 0 := fun h => zero_notMem_f hn i j (h ▸ ht1)
+  have ht0' : t - d ≠ 0 := fun h => zero_notMem_f hn i j (h ▸ ht2)
+  refine ⟨t, ⟨ht0, ht0', ?_⟩, ?_⟩
+  · rw [rowFun_of_mem hn ht1, rowFun_of_mem hn ht2]
+  · rintro x ⟨hx0, hxd0, hx⟩
+    rw [rowFun_eq_iff hn hx0 hxd0] at hx
+    have h1 := mem_f_col hn i hx0
+    have h2 := mem_f_col hn i hxd0
+    rw [← hx] at h2
+    have := huniq (col hn i x, x) ⟨h1, h2⟩
+    have e1 : col hn i x = j := (Prod.ext_iff.mp this).1
+    exact (Prod.ext_iff.mp this).2
+
+theorem row_RInj (hn : C.Normal) (i : Fin 17) (k : Fin 3) (φ : ZMod 17 → ZMod 17)
+    (hφ : ∀ j, φ (C.s 1 j) = C.s k j) : RInj φ (rowFun hn i) (C.u k i) := by
+  have key : ∀ x : ZMod 17, x ≠ 0 → φ (rowFun hn i x) = C.s k (col hn i x) := by
+    intro x hx
+    unfold rowFun
+    rw [if_neg hx, hφ]
+  refine ⟨?_, ?_⟩
+  · intro x x' hx hx' h
+    rw [key x hx, key x' hx'] at h
+    have hne : x - C.s k (col hn i x) ≠ C.u k i := C.ident_II_ne i k _ x (mem_f_col hn i hx)
+    obtain ⟨jt, _, huniq⟩ := C.ident_II i k _ hne
+    have e1 := huniq (col hn i x, x) ⟨mem_f_col hn i hx, rfl⟩
+    have e2 := huniq (col hn i x', x') ⟨mem_f_col hn i hx', h⟩
+    exact (Prod.ext_iff.mp (e1.trans e2.symm)).2
+  · intro z
+    constructor
+    · intro hz
+      obtain ⟨⟨j, t⟩, ⟨ht, hzt⟩, _⟩ := C.ident_II i k z hz
+      have ht0 : t ≠ 0 := fun h => zero_notMem_f hn i j (h ▸ ht)
+      refine ⟨t, ht0, ?_⟩
+      rw [key t ht0, col_eq hn i ht]
+      exact hzt.symm
+    · rintro ⟨x, hx, hxz⟩
+      rw [key x hx] at hxz
+      rw [← hxz]
+      exact C.ident_II_ne i k _ x (mem_f_col hn i hx)
+
+lemma mem_f_of_rowFun (hn : C.Normal) {i j : Fin 17} {x : ZMod 17} (hx : x ≠ 0)
+    (h : rowFun hn i x = C.s 1 j) : x ∈ C.f i j := by
+  have h1 : rowFun hn i x = C.s 1 (col hn i x) := by
+    unfold rowFun; rw [if_neg hx]
+  have : col hn i x = j := (bijective_s1 hn).1 (h1.symm.trans h)
+  rw [← this]
+  exact mem_f_col hn i hx
+
+theorem row_R4 (hn : C.Normal) (i : Fin 17) : R4 (theta hn) (rowFun hn i) := by
+  intro α β hαβ
+  obtain ⟨j, rfl⟩ := (bijective_s1 hn).2 α
+  obtain ⟨j', rfl⟩ := (bijective_s1 hn).2 β
+  have hjj : j ≠ j' := fun h => hαβ (by rw [h])
+  have hne : ∀ x y : ZMod 17, x ∈ C.f i j → y ∈ C.f i j' → ∀ k, y - x ≠ C.s k j' - C.s k j :=
+    fun x y hx hy k => C.ident_VI_ne hjj k i x y hx hy
+  refine ⟨?_, ?_⟩
+  · intro x y hx hy hxα hyβ
+    have hxf := mem_f_of_rowFun hn hx hxα
+    have hyf := mem_f_of_rowFun hn hy hyβ
+    refine ⟨hne x y hxf hyf 1, ?_⟩
+    rw [theta_s1, theta_s1]
+    exact hne x y hxf hyf 2
+  · intro x y x' y' hx hy hx' hy' hxα hyβ hx'α hy'β hxy
+    have hxf := mem_f_of_rowFun hn hx hxα
+    have hyf := mem_f_of_rowFun hn hy hyβ
+    have hx'f := mem_f_of_rowFun hn hx' hx'α
+    have hy'f := mem_f_of_rowFun hn hy' hy'β
+    have hY : ∀ k, y - x ≠ C.s k j' - C.s k j := hne x y hxf hyf
+    obtain ⟨it, _, huniq⟩ := C.ident_VI hjj (y - x) hY
+    have e1 := huniq (i, x) ⟨hxf, by rw [show x + (y - x) = y by ring]; exact hyf⟩
+    have e2 := huniq (i, x') ⟨hx'f, by rw [hxy, show x' + (y' - x') = y' by ring]; exact hy'f⟩
+    have := (Prod.ext_iff.mp (e1.trans e2.symm)).2
+    refine ⟨this, ?_⟩
+    have : x = x' := this
+    rw [this] at hxy
+    linear_combination hxy
+
 end Coords
 
 end Plane18
