@@ -221,6 +221,142 @@ theorem vLines_orbit (hσL : σ.toL ^ 17 = 1) (k : Fin 3) :
   exact ⟨v, hv, single_orbit σ.toL 17 hσL (fun m hm => T.vLines_inv hm)
     (fun m hm => T.vLines_moved hm) (T.card_vLines k) hv⟩
 
+/-- General points: on no side. -/
+noncomputable def genPts : Finset P := univ.filter fun z => ∀ k, ¬ pl.inc z (T.side k)
+
+/-- General lines: not a side and through no vertex. -/
+noncomputable def genLines : Finset L :=
+  univ.filter fun m => (∀ k, m ≠ T.side k) ∧ ∀ a, ¬ pl.inc (T.vtx a) m
+
+/-- Two distinct sides meet only in a vertex. -/
+lemma side_inter {k j : Fin 3} (hkj : k ≠ j) {z : P} (hk : pl.inc z (T.side k))
+    (hj : pl.inc z (T.side j)) : ∃ a, z = T.vtx a := by
+  -- the third vertex lies on both sides
+  have hex : ∃ a : Fin 3, a ≠ k ∧ a ≠ j := by
+    fin_cases k <;> fin_cases j <;> simp_all <;> decide
+  obtain ⟨a, hak, haj⟩ := hex
+  refine ⟨a, point_eq_of_two_lines pl (fun h => hkj (T.side_inj h)) hk hj
+    ((T.inc_iff a k).mpr hak) ((T.inc_iff a j).mpr haj)⟩
+
+lemma sidePts_disjoint {k j : Fin 3} (hkj : k ≠ j) : Disjoint (T.sidePts k) (T.sidePts j) := by
+  rw [Finset.disjoint_left]
+  intro z hk hj
+  simp only [sidePts, Finset.mem_filter, mem_univ, true_and] at hk hj
+  obtain ⟨a, ha⟩ := T.side_inter hkj hk.1 hj.1
+  exact hk.2 a ha
+
+lemma vtx_not_mem_sidePts (a k : Fin 3) : T.vtx a ∉ T.sidePts k := by
+  simp [sidePts]
+
+lemma card_genPts : T.genPts.card = 289 := by
+  let nonGen : Finset P :=
+    (univ.image T.vtx) ∪ T.sidePts 0 ∪ T.sidePts 1 ∪ T.sidePts 2
+  have hnon : T.genPts = nonGenᶜ := by
+    ext z
+    simp only [genPts, nonGen, Finset.mem_filter, mem_univ, true_and, Finset.mem_compl,
+      Finset.mem_union, Finset.mem_image, sidePts]
+    constructor
+    · intro h hz
+      rcases hz with ((⟨a, rfl⟩ | ⟨h0, _⟩) | ⟨h1, _⟩) | ⟨h2, _⟩
+      · have hk : ∃ k : Fin 3, k ≠ a := by fin_cases a <;> decide
+        obtain ⟨k, hk⟩ := hk
+        exact h k ((T.inc_iff a k).mpr hk.symm)
+      · exact h 0 h0
+      · exact h 1 h1
+      · exact h 2 h2
+    · intro h k hk
+      apply h
+      by_cases hv : ∃ a, z = T.vtx a
+      · obtain ⟨a, ha⟩ := hv
+        exact Or.inl (Or.inl (Or.inl ⟨a, ha.symm⟩))
+      · push Not at hv
+        fin_cases k
+        · exact Or.inl (Or.inl (Or.inr ⟨hk, hv⟩))
+        · exact Or.inl (Or.inr ⟨hk, hv⟩)
+        · exact Or.inr ⟨hk, hv⟩
+  have hcard : nonGen.card = 54 := by
+    have d1 : Disjoint (univ.image T.vtx) (T.sidePts 0) := by
+      rw [Finset.disjoint_left]; intro z hz; simp only [Finset.mem_image, mem_univ, true_and] at hz
+      obtain ⟨a, rfl⟩ := hz; exact T.vtx_not_mem_sidePts a 0
+    have d2 : Disjoint ((univ.image T.vtx) ∪ T.sidePts 0) (T.sidePts 1) := by
+      rw [Finset.disjoint_union_left]
+      refine ⟨?_, T.sidePts_disjoint (by decide)⟩
+      rw [Finset.disjoint_left]; intro z hz; simp only [Finset.mem_image, mem_univ, true_and] at hz
+      obtain ⟨a, rfl⟩ := hz; exact T.vtx_not_mem_sidePts a 1
+    have d3 : Disjoint ((univ.image T.vtx) ∪ T.sidePts 0 ∪ T.sidePts 1) (T.sidePts 2) := by
+      rw [Finset.disjoint_union_left, Finset.disjoint_union_left]
+      refine ⟨⟨?_, T.sidePts_disjoint (by decide)⟩, T.sidePts_disjoint (by decide)⟩
+      rw [Finset.disjoint_left]; intro z hz; simp only [Finset.mem_image, mem_univ, true_and] at hz
+      obtain ⟨a, rfl⟩ := hz; exact T.vtx_not_mem_sidePts a 2
+    simp only [nonGen]
+    rw [Finset.card_union_of_disjoint d3, Finset.card_union_of_disjoint d2,
+      Finset.card_union_of_disjoint d1, Finset.card_image_of_injective _ T.vtx_inj,
+      T.card_sidePts, T.card_sidePts, T.card_sidePts]
+    simp
+  rw [hnon, Finset.card_compl, pl.card_points, hcard]
+  norm_num
+
+lemma vLines_disjoint {k j : Fin 3} (hkj : k ≠ j) : Disjoint (T.vLines k) (T.vLines j) := by
+  rw [Finset.disjoint_left]
+  intro m hk hj
+  simp only [vLines, Finset.mem_filter, mem_univ, true_and] at hk hj
+  have hex : ∃ i : Fin 3, i ≠ k ∧ i ≠ j := by
+    fin_cases k <;> fin_cases j <;> simp_all <;> decide
+  obtain ⟨i, hik, hij⟩ := hex
+  have hneq : T.vtx k ≠ T.vtx j := fun h => hkj (T.vtx_inj h)
+  have := line_eq_of_two_points pl hneq hk.1 hj.1
+    ((T.inc_iff k i).mpr (Ne.symm hik)) ((T.inc_iff j i).mpr (Ne.symm hij))
+  exact hk.2 i this
+
+lemma side_not_mem_vLines (i k : Fin 3) : T.side i ∉ T.vLines k := by
+  simp [vLines]
+
+lemma card_genLines : T.genLines.card = 289 := by
+  let nonGen : Finset L :=
+    (univ.image T.side) ∪ T.vLines 0 ∪ T.vLines 1 ∪ T.vLines 2
+  have hnon : T.genLines = nonGenᶜ := by
+    ext m
+    simp only [genLines, nonGen, Finset.mem_filter, mem_univ, true_and, Finset.mem_compl,
+      Finset.mem_union, Finset.mem_image, vLines]
+    constructor
+    · rintro ⟨h1, h2⟩ hz
+      rcases hz with ((⟨k, rfl⟩ | ⟨h0, _⟩) | ⟨h1', _⟩) | ⟨h2', _⟩
+      · exact h1 k rfl
+      · exact h2 0 h0
+      · exact h2 1 h1'
+      · exact h2 2 h2'
+    · intro h
+      refine ⟨fun k hk => h (Or.inl (Or.inl (Or.inl ⟨k, hk.symm⟩))), fun a ha => h ?_⟩
+      by_cases hs : ∃ k, m = T.side k
+      · obtain ⟨k, hk⟩ := hs
+        exact Or.inl (Or.inl (Or.inl ⟨k, hk.symm⟩))
+      · push Not at hs
+        fin_cases a
+        · exact Or.inl (Or.inl (Or.inr ⟨ha, hs⟩))
+        · exact Or.inl (Or.inr ⟨ha, hs⟩)
+        · exact Or.inr ⟨ha, hs⟩
+  have hcard : nonGen.card = 54 := by
+    have d1 : Disjoint (univ.image T.side) (T.vLines 0) := by
+      rw [Finset.disjoint_left]; intro z hz; simp only [Finset.mem_image, mem_univ, true_and] at hz
+      obtain ⟨a, rfl⟩ := hz; exact T.side_not_mem_vLines a 0
+    have d2 : Disjoint ((univ.image T.side) ∪ T.vLines 0) (T.vLines 1) := by
+      rw [Finset.disjoint_union_left]
+      refine ⟨?_, T.vLines_disjoint (by decide)⟩
+      rw [Finset.disjoint_left]; intro z hz; simp only [Finset.mem_image, mem_univ, true_and] at hz
+      obtain ⟨a, rfl⟩ := hz; exact T.side_not_mem_vLines a 1
+    have d3 : Disjoint ((univ.image T.side) ∪ T.vLines 0 ∪ T.vLines 1) (T.vLines 2) := by
+      rw [Finset.disjoint_union_left, Finset.disjoint_union_left]
+      refine ⟨⟨?_, T.vLines_disjoint (by decide)⟩, T.vLines_disjoint (by decide)⟩
+      rw [Finset.disjoint_left]; intro z hz; simp only [Finset.mem_image, mem_univ, true_and] at hz
+      obtain ⟨a, rfl⟩ := hz; exact T.side_not_mem_vLines a 2
+    simp only [nonGen]
+    rw [Finset.card_union_of_disjoint d3, Finset.card_union_of_disjoint d2,
+      Finset.card_union_of_disjoint d1, Finset.card_image_of_injective _ T.side_inj,
+      T.card_vLines, T.card_vLines, T.card_vLines]
+    simp
+  rw [hnon, Finset.card_compl, pl.card_lines, hcard]
+  norm_num
+
 end Tri
 
 end Plane18
