@@ -35,3 +35,18 @@ After each finished piece: `#print axioms`, `grep -c sorry`, commit, add a line 
 - 2026-11-22: Identities.lean: incidence tables in coordinates and (I)-(VI) of the paper (ident_I, ident_II(_ne), ident_III(_ne), ident_IV, ident_V(_distinct,_ne), ident_VI(_distinct,_ne,_same)), proved from the plane axioms; no sorry. Plan: (1) gauge: reindexed Coords with s^0_j=0, u^0_i=0, and theta(0)=0 (via shifting v_k); (2) abstract definitions Orth0, Rows(theta), Compatible; (3) properties of rows/compat from (I)-(VI); (4) conditional theorem: if the computer search statement (star) holds for all normalised orthomorphisms theta, then no plane of order 18 has a collineation of order 17. Symmetry (class reduction) not planned.
 - 2026-11-22: Gauge.lean (reindexed coordinates; exists_normal_coords), Reduction.lean (definitions Orth0, IsRow, Compat, Star, SearchHypothesis), ReductionProof.lean (theta is a normalised orthomorphism; rows satisfy R1-R4; any two rows are compatible; bucket lemma; no_collineation_of_search: SearchHypothesis -> no collineation of order 17 in a plane of order 18). No sorry. NOT formalised: symmetry (class reduction under G; SearchHypothesis is stated for all normalised orthomorphisms) and the computation itself.
 - 2026-11-22 05:48: Symmetry.lean: Tri.perm/Coords.perm (relabelling vertices), Realizable closure under translations, scalars (sigma^m), the two transpositions; GStep/GEqv/graph/SearchOnReps; no_collineation_of_search_reps: if (star_theta) holds for a set R of representatives meeting every G-class of normalised orthomorphisms, there is no collineation of order 17. No sorry. Remaining unformalised: the search itself and the claim that the 58161 listed representatives cover all G-classes (both computer-verified in the paper), and the match between Reduction.lean definitions and the C++ code.
+
+## Findings of the formalisation (2026-11-22)
+
+- No error was found in the paper's norm-parity lemma, the fixed-structure argument, the incidence
+  identities (I)-(VI), the normal form, the definitions of Rows/Compat, or the symmetry
+  proposition: all were formalised as stated (the Lean definitions in `Reduction.lean` follow the
+  paper's (R1)-(R4), (C1), (C2)).
+- Bruck's subplane theorem (quoted fact Q2 of the paper) is not needed for `n = 18`, `p = 17`: a fixed
+  line carries `2` or `19` fixed points (congruence mod 17), and a fixed quadrangle forces every fixed
+  line to carry `19` fixed points, hence the identity (`no_fixed_quadrangle`).
+- The whole argument only uses `p` prime and `n = p + 1` apart from numerical facts
+  (`2` has order `8` mod `17`, `v_2(18) = 1`, `r = 19`); generalising the Lean files to other primes is
+  possible but not done.
+- What remains outside Lean: the computer search (`Star theta` for the 58161 representatives, and the
+  statement that they meet every `G`-class), and the match between `Reduction.lean` and the C++ code.
