@@ -111,6 +111,68 @@ lemma single_orbit (hg : g ^ p = 1) {S : Finset α} (hS : ∀ z ∈ S, g z ∈ S
 
 end generic
 
+section repsOn
+
+variable {α : Type*} [Fintype α] (g : Equiv.Perm α) (p : ℕ) [hp : Fact p.Prime]
+
+lemma pow_mem_of_inv {S : Finset α} (hS : ∀ z ∈ S, g z ∈ S) {z : α} (hz : z ∈ S) (m : ℕ) :
+    (g ^ m) z ∈ S := by
+  induction m with
+  | zero => simpa using hz
+  | succ m ih =>
+    rw [pow_succ', Equiv.Perm.mul_apply]
+    exact hS _ ih
+
+/-- Orbit representatives on an invariant set of non-fixed points. -/
+theorem exists_reps_on (hg : g ^ p = 1) (S : Finset α) (hS : ∀ z ∈ S, g z ∈ S)
+    (hmoved : ∀ z ∈ S, g z ≠ z) :
+    ∃ (r : ℕ) (x : Fin r → α), r * p = S.card ∧ (∀ a, x a ∈ S) ∧
+      ∀ z ∈ S, ∃! ak : Fin r × ZMod p, z = zact g ak.2 (x ak.1) := by
+  classical
+  have hiff : ∀ z, z ∈ S ↔ g z ∈ S := by
+    intro z
+    refine ⟨hS z, fun h => ?_⟩
+    have := pow_mem_of_inv g hS h (p - 1)
+    have h2 : (g ^ (p - 1)) (g z) = z := by
+      rw [← Equiv.Perm.mul_apply, ← pow_succ, Nat.sub_add_cancel hp.out.one_lt.le, hg]; rfl
+    rwa [h2] at this
+  let g' : Equiv.Perm {z // z ∈ S} := g.subtypePerm (fun z => (hiff z).symm)
+  have hg' : g' ^ p = 1 := by
+    ext z
+    have := congrArg (fun h : Equiv.Perm α => (h z : α)) hg
+    simpa [g', Equiv.Perm.subtypePerm_pow] using this
+  have hzact : ∀ (k : ZMod p) (y : {z // z ∈ S}), ((zact g' k y : {z // z ∈ S}) : α) = zact g k y := by
+    intro k y
+    simp [zact, g', Equiv.Perm.subtypePerm_pow]
+  obtain ⟨r, ⟨R⟩⟩ := exists_reps g' p hg'
+  have hcard := reps_card g' p hg' R
+  have h0 : (Finset.univ.filter fun z : {z // z ∈ S} => g' z = z).card = 0 := by
+    rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+    intro z _ h
+    exact hmoved z.1 z.2 (by simpa [g'] using congrArg Subtype.val h)
+  have hcard' : r * p = S.card := by
+    have h1 : r * p + 0 = Fintype.card {z // z ∈ S} := by
+      rw [← h0]
+      convert hcard using 2
+      congr
+    rw [Fintype.card_coe] at h1
+    omega
+  refine ⟨r, fun a => (R.x a).1, hcard', fun a => (R.x a).2, ?_⟩
+  intro z hz
+  have hmv : g' ⟨z, hz⟩ ≠ ⟨z, hz⟩ := fun h => hmoved z hz (by simpa [g'] using congrArg Subtype.val h)
+  obtain ⟨ak, hak, huniq⟩ := R.cover ⟨z, hz⟩ hmv
+  refine ⟨ak, ?_, ?_⟩
+  · have := congrArg Subtype.val hak
+    rw [hzact] at this
+    exact this
+  · intro bl hbl
+    apply huniq
+    apply Subtype.ext
+    rw [hzact]
+    exact hbl
+
+end repsOn
+
 namespace Tri
 
 variable {pl : ProjectivePlane P L 18} {σ : Collineation pl} (T : Tri pl σ)
@@ -356,6 +418,61 @@ lemma card_genLines : T.genLines.card = 289 := by
     simp
   rw [hnon, Finset.card_compl, pl.card_lines, hcard]
   norm_num
+
+lemma genPts_inv {z : P} (hz : z ∈ T.genPts) : σ.toP z ∈ T.genPts := by
+  simp only [genPts, Finset.mem_filter, mem_univ, true_and] at hz ⊢
+  intro k hk
+  apply hz k
+  have := (σ.inc_iff z (T.side k)).mp (by rwa [T.side_fixed])
+  exact this
+
+lemma genPts_moved {z : P} (hz : z ∈ T.genPts) : σ.toP z ≠ z := by
+  intro h
+  obtain ⟨a, ha⟩ := (T.fixedPts_eq z).mp h
+  simp only [genPts, Finset.mem_filter, mem_univ, true_and] at hz
+  have hk : ∃ k : Fin 3, k ≠ a := by fin_cases a <;> decide
+  obtain ⟨k, hk⟩ := hk
+  exact hz k (ha ▸ (T.inc_iff a k).mpr hk.symm)
+
+lemma genLines_inv {m : L} (hm : m ∈ T.genLines) : σ.toL m ∈ T.genLines := by
+  simp only [genLines, Finset.mem_filter, mem_univ, true_and] at hm ⊢
+  refine ⟨fun k hk => hm.1 k ?_, fun a ha => hm.2 a ?_⟩
+  · apply σ.toL.injective
+    rw [hk, T.side_fixed]
+  · have := (σ.inc_iff (T.vtx a) m).mpr
+    have h2 := (σ.inc_iff (T.vtx a) m)
+    rw [T.vtx_fixed] at h2
+    exact h2.mp ha
+
+lemma genLines_moved {m : L} (hm : m ∈ T.genLines) : σ.toL m ≠ m := by
+  intro h
+  obtain ⟨k, hk⟩ := (T.fixedLines_eq m).mp h
+  simp only [genLines, Finset.mem_filter, mem_univ, true_and] at hm
+  exact hm.1 k hk
+
+/-- Seventeen orbits of general points, with representatives `Q_i`. -/
+theorem genPts_reps (hσP : σ.toP ^ 17 = 1) :
+    ∃ x : Fin 17 → P, (∀ i, x i ∈ T.genPts) ∧
+      ∀ z ∈ T.genPts, ∃! ik : Fin 17 × ZMod 17, z = zact σ.toP ik.2 (x ik.1) := by
+  have : Fact (Nat.Prime 17) := ⟨by norm_num⟩
+  obtain ⟨r, x, hr, hx, hcov⟩ := exists_reps_on σ.toP 17 hσP T.genPts
+    (fun z hz => T.genPts_inv hz) (fun z hz => T.genPts_moved hz)
+  rw [T.card_genPts] at hr
+  have hr17 : r = 17 := by omega
+  subst hr17
+  exact ⟨x, hx, hcov⟩
+
+/-- Seventeen orbits of general lines, with representatives `Λ_j`. -/
+theorem genLines_reps (hσL : σ.toL ^ 17 = 1) :
+    ∃ x : Fin 17 → L, (∀ j, x j ∈ T.genLines) ∧
+      ∀ m ∈ T.genLines, ∃! jk : Fin 17 × ZMod 17, m = zact σ.toL jk.2 (x jk.1) := by
+  have : Fact (Nat.Prime 17) := ⟨by norm_num⟩
+  obtain ⟨r, x, hr, hx, hcov⟩ := exists_reps_on σ.toL 17 hσL T.genLines
+    (fun z hz => T.genLines_inv hz) (fun z hz => T.genLines_moved hz)
+  rw [T.card_genLines] at hr
+  have hr17 : r = 17 := by omega
+  subst hr17
+  exact ⟨x, hx, hcov⟩
 
 end Tri
 
