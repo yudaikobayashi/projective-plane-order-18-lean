@@ -5,3 +5,5 @@ import Plane18.Collineation
 import Plane18.OrbitMatrix
 import Plane18.OrbitGram
 import Plane18.NormParityGeom
+import Plane18.Reps
+import Plane18.Homology
