@@ -198,6 +198,113 @@ theorem row_R4 (hn : C.Normal) (i : Fin 17) : R4 (theta hn) (rowFun hn i) := by
     rw [this] at hxy
     linear_combination hxy
 
+theorem isRow_rowFun (hn : C.Normal) (i : Fin 17) :
+    IsRow (theta hn) (rowFun hn i) (C.u 1 i) (C.u 2 i) :=
+  ⟨rowFun_zero hn i, row_R1 hn i, row_RInj hn i 1 id (fun j => rfl),
+    row_RInj hn i 2 (theta hn) (theta_s1 hn), row_R4 hn i⟩
+
+lemma hdelta (hn : C.Normal) {i i' : Fin 17} (hii : i ≠ i') :
+    ∀ k : Fin 3, k = 0 → C.u k i - C.u k i' = 0 := by
+  rintro k rfl
+  rw [hn.2 i, hn.2 i']; ring
+
+theorem compat_rows (hn : C.Normal) {i i' : Fin 17} (hii : i ≠ i') :
+    Compat (rowFun hn i) (rowFun hn i') (C.u 1 i) (C.u 2 i) (C.u 1 i') (C.u 2 i') := by
+  have d0 : C.u 0 i - C.u 0 i' = 0 := by rw [hn.2 i, hn.2 i']; ring
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  · intro h
+    exact C.ident_V_distinct hii (k := 0) (k' := 1) (by decide) (by rw [d0]; exact h)
+  · intro h
+    exact C.ident_V_distinct hii (k := 0) (k' := 2) (by decide) (by rw [d0]; exact h)
+  · intro h
+    exact C.ident_V_distinct hii (k := 1) (k' := 2) (by decide) h
+  · intro y y' hy hy' hyy
+    have hcol : col hn i y = col hn i' y' := by
+      have := (rowFun_eq_iff hn (i := i) hy hy)  -- placeholder to keep names
+      have h1 : rowFun hn i y = C.s 1 (col hn i y) := by unfold rowFun; rw [if_neg hy]
+      have h2 : rowFun hn i' y' = C.s 1 (col hn i' y') := by unfold rowFun; rw [if_neg hy']
+      exact (bijective_s1 hn).1 (h1.symm.trans (hyy.trans h2))
+    have hf := mem_f_col hn i hy
+    have hf' : y' ∈ C.f i' (col hn i y) := by rw [hcol]; exact mem_f_col hn i' hy'
+    refine ⟨?_, C.ident_V_ne hii 1 _ y y' hf hf', C.ident_V_ne hii 2 _ y y' hf hf'⟩
+    have := C.ident_V_ne hii 0 _ y y' hf hf'
+    rwa [d0] at this
+  · intro X hX0 hX1 hX2
+    have hX : ∀ k : Fin 3, X ≠ C.u k i - C.u k i' := by
+      intro k
+      fin_cases k
+      · simpa [d0] using hX0
+      · exact hX1
+      · exact hX2
+    obtain ⟨⟨j, y⟩, ⟨hy1, hy2⟩, huniq⟩ := C.ident_V hii X hX
+    have hy0 : y ≠ 0 := fun h => zero_notMem_f hn i j (h ▸ hy1)
+    have hy0' : y - X ≠ 0 := fun h => zero_notMem_f hn i' j (h ▸ hy2)
+    refine ⟨(y, y - X), ⟨hy0, hy0', ?_, by ring⟩, ?_⟩
+    · show rowFun hn i y = rowFun hn i' (y - X)
+      rw [rowFun_of_mem hn hy1, rowFun_of_mem hn hy2]
+    · rintro ⟨y1, y1'⟩ ⟨h1, h1', hg, hdiff⟩
+      have hcol : col hn i y1 = col hn i' y1' := by
+        have e1 : rowFun hn i y1 = C.s 1 (col hn i y1) := by unfold rowFun; rw [if_neg h1]
+        have e2 : rowFun hn i' y1' = C.s 1 (col hn i' y1') := by unfold rowFun; rw [if_neg h1']
+        exact (bijective_s1 hn).1 (e1.symm.trans (hg.trans e2))
+      have hm1 := mem_f_col hn i h1
+      have hm2 : y1 - X ∈ C.f i' (col hn i y1) := by
+        have : y1 - X = y1' := by linear_combination hdiff
+        rw [this, hcol]; exact mem_f_col hn i' h1'
+      have := huniq (col hn i y1, y1) ⟨hm1, hm2⟩
+      have e : y1 = y := (Prod.ext_iff.mp this).2
+      refine Prod.ext e ?_
+      show y1' = y - X
+      rw [← e]; linear_combination -hdiff
+  · intro α β hαβ x y x' y' hx hy hx' hy' hxα hyβ hx'α hy'β hxy
+    obtain ⟨j, rfl⟩ := (bijective_s1 hn).2 α
+    obtain ⟨j', rfl⟩ := (bijective_s1 hn).2 β
+    have hjj : j ≠ j' := fun h => hαβ (by rw [h])
+    have hxf := mem_f_of_rowFun hn hx hxα
+    have hyf := mem_f_of_rowFun hn hy hyβ
+    have hx'f := mem_f_of_rowFun hn hx' hx'α
+    have hy'f := mem_f_of_rowFun hn hy' hy'β
+    have hY : ∀ k, y - x ≠ C.s k j' - C.s k j := fun k => C.ident_VI_ne hjj k i x y hxf hyf
+    obtain ⟨it, _, huniq⟩ := C.ident_VI hjj (y - x) hY
+    have e1 := huniq (i, x) ⟨hxf, by rw [show x + (y - x) = y by ring]; exact hyf⟩
+    have e2 := huniq (i', x') ⟨hx'f, by rw [hxy, show x' + (y' - x') = y' by ring]; exact hy'f⟩
+    exact hii (Prod.ext_iff.mp (e1.trans e2.symm)).1
+
+/-- Bucket lemma: for `x ≠ 0` the map `i ↦ g_i(x)` is a bijection onto `ℤ/17`. -/
+theorem bucket (hn : C.Normal) {x : ZMod 17} (hx : x ≠ 0) (α : ZMod 17) :
+    ∃! i : Fin 17, rowFun hn i x = α := by
+  obtain ⟨j, rfl⟩ := (bijective_s1 hn).2 α
+  have hw : -x ≠ -C.s 0 j := by rw [hn.1 j]; simpa using hx
+  obtain ⟨⟨i, t⟩, ⟨ht, hxt⟩, huniq⟩ := C.ident_III j 0 (-x) hw
+  have ht' : t = x := by rw [hn.2 i] at hxt; linear_combination hxt
+  refine ⟨i, ?_, ?_⟩
+  · show rowFun hn i x = C.s 1 j
+    exact rowFun_of_mem hn (by rw [← ht']; exact ht)
+  · intro i' hi'
+    have hf := mem_f_of_rowFun hn hx hi'
+    have := huniq (i', x) ⟨hf, by rw [hn.2 i']; ring⟩
+    exact (Prod.ext_iff.mp this).1
+
 end Coords
+
+/-- **Conditional theorem.** If the exhaustive search statement `(⋆_θ)` holds for every normalised
+orthomorphism, then a projective plane of order 18 has no collineation of order 17. -/
+theorem no_collineation_of_search (hS : SearchHypothesis)
+    (pl : ProjectivePlane P L 18) (σ : Collineation pl)
+    (hσP : σ.toP ^ 17 = 1) (hσL : σ.toL ^ 17 = 1) (hne : σ.toP ≠ 1) : False := by
+  obtain ⟨T⟩ := nonempty_tri pl σ hσP hσL hne
+  obtain ⟨C, hs0, hu0, h10, h20⟩ := Coords.exists_normal_coords (T := T) hσP hσL
+  have hn : C.Normal := ⟨hs0, hu0⟩
+  have hstar := hS (Coords.theta hn) (Coords.orth0_theta hn h10 h20)
+  obtain ⟨i0, hi0, _⟩ := Coords.bucket hn (one_ne_zero : (1 : ZMod 17) ≠ 0) 0
+  obtain ⟨c, hc, hall⟩ := hstar (Coords.rowFun hn i0) (C.u 1 i0) (C.u 2 i0)
+    (Coords.isRow_rowFun hn i0) hi0
+  obtain ⟨i1, hi1, _⟩ := Coords.bucket hn (one_ne_zero : (1 : ZMod 17) ≠ 0) c
+  have hii : i0 ≠ i1 := by
+    intro h
+    rw [← h, hi0] at hi1
+    exact hc hi1.symm
+  exact hall (Coords.rowFun hn i1) (C.u 1 i1) (C.u 2 i1) (Coords.isRow_rowFun hn i1) hi1
+    (Coords.compat_rows hn hii)
 
 end Plane18
