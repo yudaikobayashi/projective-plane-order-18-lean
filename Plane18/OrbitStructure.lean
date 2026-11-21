@@ -263,6 +263,41 @@ lemma vLines_moved {k : Fin 3} {m : L} (hm : m ∈ T.vLines k) : σ.toL m ≠ m 
   simp only [vLines, Finset.mem_filter, mem_univ, true_and] at hm
   exact hm.2 j hj
 
+theorem sidePts_cover (hσP : σ.toP ^ 17 = 1) (k : Fin 3) {s : P} (hs : s ∈ T.sidePts k) :
+    ∀ z ∈ T.sidePts k, ∃! m : ZMod 17, z = zact σ.toP m s := by
+  have : Fact (Nat.Prime 17) := ⟨by norm_num⟩
+  exact single_orbit σ.toP 17 hσP (fun z hz => T.sidePts_inv hz)
+    (fun z hz => T.sidePts_moved hz) (T.card_sidePts k) hs
+
+theorem vLines_cover (hσL : σ.toL ^ 17 = 1) (k : Fin 3) {v : L} (hv : v ∈ T.vLines k) :
+    ∀ m ∈ T.vLines k, ∃! w : ZMod 17, m = zact σ.toL w v := by
+  have : Fact (Nat.Prime 17) := ⟨by norm_num⟩
+  exact single_orbit σ.toL 17 hσL (fun m hm => T.vLines_inv hm)
+    (fun m hm => T.vLines_moved hm) (T.card_vLines k) hv
+
+/-- The point `v ∩ L_k` of a line `v ∈ V_k` lies in `S_k`. -/
+lemma vLine_meets_side {k : Fin 3} {v : L} (hv : v ∈ T.vLines k) :
+    ∃! z : P, z ∈ T.sidePts k ∧ pl.inc z v := by
+  simp only [vLines, Finset.mem_filter, mem_univ, true_and] at hv
+  obtain ⟨z, ⟨hzv, hzk⟩, huniq⟩ := pl.point_on v (T.side k) (hv.2 k)
+  refine ⟨z, ⟨?_, hzv⟩, ?_⟩
+  · simp only [sidePts, Finset.mem_filter, mem_univ, true_and]
+    refine ⟨hzk, fun a h => ?_⟩
+    -- `z = vtx a` lies on `v` and on `side k`, so `a ≠ k`, and `v` passes through `vtx k` and `vtx a`
+    have hak : a ≠ k := fun h' => by
+      have := (T.inc_iff a k).mp (h ▸ hzk)
+      exact this h'
+    have hne : T.vtx k ≠ T.vtx a := fun h' => hak (T.vtx_inj h').symm
+    have hex : ∃ i : Fin 3, i ≠ k ∧ i ≠ a := by
+      fin_cases k <;> fin_cases a <;> simp_all <;> decide
+    obtain ⟨i, hik, hia⟩ := hex
+    have hveq := line_eq_of_two_points pl hne hv.1 (h ▸ hzv)
+      ((T.inc_iff k i).mpr (Ne.symm hik)) ((T.inc_iff a i).mpr (Ne.symm hia))
+    exact hv.2 i hveq
+  · rintro z' ⟨hz'S, hz'v⟩
+    simp only [sidePts, Finset.mem_filter, mem_univ, true_and] at hz'S
+    exact huniq z' ⟨hz'v, hz'S.1⟩
+
 /-- `S_k` is one orbit of length `17` (paper, Lemma "Orbit structure" (a)). -/
 theorem sidePts_orbit (hσP : σ.toP ^ 17 = 1) (k : Fin 3) :
     ∃ s ∈ T.sidePts k, ∀ z ∈ T.sidePts k, ∃! m : ZMod 17, z = zact σ.toP m s := by
@@ -473,6 +508,35 @@ theorem genLines_reps (hσL : σ.toL ^ 17 = 1) :
   have hr17 : r = 17 := by omega
   subst hr17
   exact ⟨x, hx, hcov⟩
+
+/-- A general line meets the side `k` in exactly one point of `S_k`. -/
+lemma genLine_meets_side {m : L} (hm : m ∈ T.genLines) (k : Fin 3) :
+    ∃! z : P, z ∈ T.sidePts k ∧ pl.inc z m := by
+  simp only [genLines, Finset.mem_filter, mem_univ, true_and] at hm
+  obtain ⟨z, ⟨hzm, hzk⟩, huniq⟩ := pl.point_on m (T.side k) (hm.1 k)
+  refine ⟨z, ⟨?_, hzm⟩, ?_⟩
+  · simp only [sidePts, Finset.mem_filter, mem_univ, true_and]
+    exact ⟨hzk, fun a h => hm.2 a (h ▸ hzm)⟩
+  · rintro z' ⟨hz'S, hz'm⟩
+    simp only [sidePts, Finset.mem_filter, mem_univ, true_and] at hz'S
+    exact huniq z' ⟨hz'm, hz'S.1⟩
+
+/-- A general point lies on exactly one line of `V_k`. -/
+lemma genPt_on_vLine {z : P} (hz : z ∈ T.genPts) (k : Fin 3) :
+    ∃! m : L, m ∈ T.vLines k ∧ pl.inc z m := by
+  simp only [genPts, Finset.mem_filter, mem_univ, true_and] at hz
+  have hne : T.vtx k ≠ z := by
+    intro h
+    have hk : ∃ j : Fin 3, j ≠ k := by fin_cases k <;> decide
+    obtain ⟨j, hj⟩ := hk
+    exact hz j (h ▸ (T.inc_iff k j).mpr hj.symm)
+  obtain ⟨m, ⟨hvm, hzm⟩, huniq⟩ := pl.line_through (T.vtx k) z hne
+  refine ⟨m, ⟨?_, hzm⟩, ?_⟩
+  · simp only [vLines, Finset.mem_filter, mem_univ, true_and]
+    exact ⟨hvm, fun j hj => hz j (hj ▸ hzm)⟩
+  · rintro m' ⟨hm'V, hm'z⟩
+    simp only [vLines, Finset.mem_filter, mem_univ, true_and] at hm'V
+    exact huniq m' ⟨hm'V.1, hm'z⟩
 
 end Tri
 
