@@ -287,15 +287,9 @@ theorem bucket (hn : C.Normal) {x : ZMod 17} (hx : x ≠ 0) (α : ZMod 17) :
 
 end Coords
 
-/-- **Conditional theorem.** If the exhaustive search statement `(⋆_θ)` holds for every normalised
-orthomorphism, then a projective plane of order 18 has no collineation of order 17. -/
-theorem no_collineation_of_search (hS : SearchHypothesis)
-    (pl : ProjectivePlane P L 18) (σ : Collineation pl)
-    (hσP : σ.toP ^ 17 = 1) (hσL : σ.toL ^ 17 = 1) (hne : σ.toP ≠ 1) : False := by
-  obtain ⟨T⟩ := nonempty_tri pl σ hσP hσL hne
-  obtain ⟨C, hs0, hu0, h10, h20⟩ := Coords.exists_normal_coords (T := T) hσP hσL
-  have hn : C.Normal := ⟨hs0, hu0⟩
-  have hstar := hS (Coords.theta hn) (Coords.orth0_theta hn h10 h20)
+/-- If `(⋆_θ)` holds for the net of normal coordinates, we get a contradiction. -/
+theorem Coords.false_of_star {pl : ProjectivePlane P L 18} {σ : Collineation pl} {T : Tri pl σ}
+    (C : Coords T) (hn : C.Normal) (hstar : Star (Coords.theta hn)) : False := by
   obtain ⟨i0, hi0, _⟩ := Coords.bucket hn (one_ne_zero : (1 : ZMod 17) ≠ 0) 0
   obtain ⟨c, hc, hall⟩ := hstar (Coords.rowFun hn i0) (C.u 1 i0) (C.u 2 i0)
     (Coords.isRow_rowFun hn i0) hi0
@@ -306,5 +300,15 @@ theorem no_collineation_of_search (hS : SearchHypothesis)
     exact hc hi1.symm
   exact hall (Coords.rowFun hn i1) (C.u 1 i1) (C.u 2 i1) (Coords.isRow_rowFun hn i1) hi1
     (Coords.compat_rows hn hii)
+
+/-- **Conditional theorem.** If the exhaustive search statement `(⋆_θ)` holds for every normalised
+orthomorphism, then a projective plane of order 18 has no collineation of order 17. -/
+theorem no_collineation_of_search (hS : SearchHypothesis)
+    (pl : ProjectivePlane P L 18) (σ : Collineation pl)
+    (hσP : σ.toP ^ 17 = 1) (hσL : σ.toL ^ 17 = 1) (hne : σ.toP ≠ 1) : False := by
+  obtain ⟨T⟩ := nonempty_tri pl σ hσP hσL hne
+  obtain ⟨C, hs0, hu0, h10, h20⟩ := Coords.exists_normal_coords (T := T) hσP hσL
+  have hn : C.Normal := ⟨hs0, hu0⟩
+  exact C.false_of_star hn (hS (Coords.theta hn) (Coords.orth0_theta hn h10 h20))
 
 end Plane18
