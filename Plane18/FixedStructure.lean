@@ -206,4 +206,199 @@ theorem no_fixed_quadrangle (pl : ProjectivePlane P L 18) (σ : Collineation pl)
   ext z
   simpa using hfixall z
 
+section geometry
+
+variable (pl)
+
+lemma line_eq_of_two_points {x y : P} (hxy : x ≠ y) {ℓ m : L}
+    (hxℓ : pl.inc x ℓ) (hyℓ : pl.inc y ℓ) (hxm : pl.inc x m) (hym : pl.inc y m) : ℓ = m := by
+  obtain ⟨k, _, hk⟩ := pl.line_through x y hxy
+  rw [hk ℓ ⟨hxℓ, hyℓ⟩, hk m ⟨hxm, hym⟩]
+
+lemma point_eq_of_two_lines {ℓ m : L} (hlm : ℓ ≠ m) {x y : P}
+    (hxℓ : pl.inc x ℓ) (hxm : pl.inc x m) (hyℓ : pl.inc y ℓ) (hym : pl.inc y m) : x = y := by
+  obtain ⟨z, _, hz⟩ := pl.point_on ℓ m hlm
+  rw [hz x ⟨hxℓ, hxm⟩, hz y ⟨hyℓ, hym⟩]
+
+/-- `U, V, W` non-collinear; `D` on `UV` (not `U`, `V`), `E` on `UW` (not `U`, `W`):
+`V, W, D, E` form a quadrangle. -/
+lemma quad_of_two_sides {U V W D E : P} {m1 m2 : L}
+    (hUV : U ≠ V) (hUW : U ≠ W) (hVW : V ≠ W)
+    (hn : ¬ Collinear3 pl U V W)
+    (hm1U : pl.inc U m1) (hm1V : pl.inc V m1) (hm2U : pl.inc U m2) (hm2W : pl.inc W m2)
+    (hDm1 : pl.inc D m1) (hEm2 : pl.inc E m2)
+    (hDU : D ≠ U) (hDV : D ≠ V) (hEU : E ≠ U) (hEW : E ≠ W) :
+    V ≠ W ∧ V ≠ D ∧ V ≠ E ∧ W ≠ D ∧ W ≠ E ∧ D ≠ E ∧
+      ¬ Collinear3 pl V W D ∧ ¬ Collinear3 pl V W E ∧ ¬ Collinear3 pl V D E ∧
+      ¬ Collinear3 pl W D E := by
+  have hm12 : m1 ≠ m2 := fun h => hn ⟨m1, hm1U, hm1V, h ▸ hm2W⟩
+  have hVE : V ≠ E := fun h => hn ⟨m2, hm2U, h ▸ hEm2, hm2W⟩
+  have hWD : W ≠ D := fun h => hn ⟨m1, hm1U, hm1V, h ▸ hDm1⟩
+  have hDE : D ≠ E := fun h => hDU (point_eq_of_two_lines pl hm12 hDm1 (h ▸ hEm2) hm1U hm2U)
+  refine ⟨hVW, fun h => hDV h.symm, hVE, hWD, fun h => hEW h.symm, hDE, ?_, ?_, ?_, ?_⟩
+  · rintro ⟨k, hV, hW, hD⟩
+    have := line_eq_of_two_points pl (fun h => hDV h.symm) hV hD hm1V hDm1
+    exact hn ⟨m1, hm1U, hm1V, this ▸ hW⟩
+  · rintro ⟨k, hV, hW, hE⟩
+    have := line_eq_of_two_points pl (fun h => hEW h.symm) hW hE hm2W hEm2
+    exact hn ⟨m2, hm2U, this ▸ hV, hm2W⟩
+  · rintro ⟨k, hV, hD, hE⟩
+    have h1 := line_eq_of_two_points pl (fun h => hDV h.symm) hV hD hm1V hDm1
+    exact hEU (point_eq_of_two_lines pl hm12 (h1 ▸ hE) hEm2 hm1U hm2U)
+  · rintro ⟨k, hW, hD, hE⟩
+    have h1 := line_eq_of_two_points pl (fun h => hEW h.symm) hW hE hm2W hEm2
+    exact hDU (point_eq_of_two_lines pl hm12 hDm1 (h1 ▸ hD) hm1U hm2U)
+
+end geometry
+
+/-- The fixed points contain no quadrangle. -/
+def NoFixedQuad (σ : Collineation pl) : Prop :=
+  ∀ A B C D : P, σ.toP A = A → σ.toP B = B → σ.toP C = C → σ.toP D = D →
+    A ≠ B → A ≠ C → A ≠ D → B ≠ C → B ≠ D → C ≠ D →
+    Collinear3 pl A B C ∨ Collinear3 pl A B D ∨ Collinear3 pl A C D ∨ Collinear3 pl B C D
+
+lemma noFixedQuad_of_order (pl : ProjectivePlane P L 18) (σ : Collineation pl)
+    (hσP : σ.toP ^ 17 = 1) (hne : σ.toP ≠ 1) : NoFixedQuad σ := by
+  intro A B C D hA hB hC hD hAB hAC hAD hBC hBD hCD
+  by_contra hcon
+  push Not at hcon
+  exact no_fixed_quadrangle pl σ hσP hne hA hB hC hD hAB hAC hAD hBC hBD hCD
+    hcon.1 hcon.2.1 hcon.2.2.1 hcon.2.2.2
+
+/-- If `D0` lies on the side `UV` of a fixed triangle `UVW` and there is no fixed quadrangle,
+then every fixed point lies on `UV` or equals `W`. -/
+lemma side_cover (σ : Collineation pl) (hnq : NoFixedQuad σ) {U V W D0 : P} {m1 : L}
+    (hU : σ.toP U = U) (hV : σ.toP V = V) (hW : σ.toP W = W) (hD0 : σ.toP D0 = D0)
+    (hUV : U ≠ V) (hUW : U ≠ W) (hVW : V ≠ W) (hn : ¬ Collinear3 pl U V W)
+    (hm1U : pl.inc U m1) (hm1V : pl.inc V m1) (hD0m : pl.inc D0 m1)
+    (hD0U : D0 ≠ U) (hD0V : D0 ≠ V) :
+    ∀ x : P, σ.toP x = x → pl.inc x m1 ∨ x = W := by
+  intro x hx
+  by_cases hxU : x = U
+  · exact Or.inl (hxU ▸ hm1U)
+  by_cases hxV : x = V
+  · exact Or.inl (hxV ▸ hm1V)
+  by_cases hxW : x = W
+  · exact Or.inr hxW
+  rcases hnq U V W x hU hV hW hx hUV hUW (Ne.symm hxU) hVW (Ne.symm hxV) (Ne.symm hxW) with
+    h | ⟨k, hkU, hkV, hkx⟩ | ⟨k, hkU, hkW, hkx⟩ | ⟨k, hkV, hkW, hkx⟩
+  · exact absurd h hn
+  · have := line_eq_of_two_points pl hUV hkU hkV hm1U hm1V
+    exact Or.inl (this ▸ hkx)
+  · exfalso
+    obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10⟩ :=
+      quad_of_two_sides pl hUV hUW hVW hn hm1U hm1V hkU hkW hD0m hkx hD0U hD0V hxU hxW
+    rcases hnq V W D0 x hV hW hD0 hx c1 c2 c3 c4 c5 c6 with h | h | h | h
+    · exact c7 h
+    · exact c8 h
+    · exact c9 h
+    · exact c10 h
+  · exfalso
+    have hn' : ¬ Collinear3 pl V U W := fun h => hn h.swap12
+    obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10⟩ :=
+      quad_of_two_sides pl hUV.symm hVW hUW hn' hm1V hm1U hkV hkW hD0m hkx hD0V hD0U hxV hxW
+    rcases hnq U W D0 x hU hW hD0 hx c1 c2 c3 c4 c5 c6 with h | h | h | h
+    · exact c7 h
+    · exact c8 h
+    · exact c9 h
+    · exact c10 h
+
+lemma exists_line_through (pl : ProjectivePlane P L n) (x : P) : ∃ ℓ : L, pl.inc x ℓ := by
+  have h := pl.card_through x
+  have : (univ.filter fun ℓ => pl.inc x ℓ).Nonempty := by
+    rw [← Finset.card_pos, h]; omega
+  obtain ⟨ℓ, hℓ⟩ := this
+  exact ⟨ℓ, by simpa using hℓ⟩
+
+lemma Collinear3.of_eq12 (pl : ProjectivePlane P L n) {x y : P} (z : P) (h : x = y) :
+    Collinear3 pl x y z := by
+  subst h
+  by_cases hxz : x = z
+  · subst hxz
+    obtain ⟨ℓ, hℓ⟩ := exists_line_through pl x
+    exact ⟨ℓ, hℓ, hℓ, hℓ⟩
+  · obtain ⟨ℓ, ⟨h1, h2⟩, _⟩ := pl.line_through x z hxz
+    exact ⟨ℓ, h1, h1, h2⟩
+
+/-- A non-collinear triple has pairwise distinct points. -/
+lemma ne_of_not_collinear (pl : ProjectivePlane P L n) {x y z : P} (h : ¬ Collinear3 pl x y z) :
+    x ≠ y ∧ x ≠ z ∧ y ≠ z := by
+  refine ⟨fun e => h (Collinear3.of_eq12 pl z e), fun e => h ?_, fun e => h ?_⟩
+  · exact (Collinear3.of_eq12 pl y e).swap23
+  · have := Collinear3.of_eq12 pl x e
+    obtain ⟨ℓ, a, b, c⟩ := this
+    exact ⟨ℓ, c, a, b⟩
+
+/-- Without a fixed quadrangle, the fixed points lie on a line plus one more point. -/
+lemma exists_line_point (σ : Collineation pl) (hnq : NoFixedQuad σ) (h3 : 2 ≤ σ.fixedPts.card) :
+    ∃ (m : L) (Q : P), ∀ x : P, σ.toP x = x → pl.inc x m ∨ x = Q := by
+  by_cases hcol : ∃ A B C : P, σ.toP A = A ∧ σ.toP B = B ∧ σ.toP C = C ∧ ¬ Collinear3 pl A B C
+  · obtain ⟨A, B, C, hA, hB, hC, hn⟩ := hcol
+    obtain ⟨hAB, hAC, hBC⟩ := ne_of_not_collinear pl hn
+    obtain ⟨mAB, ⟨hAmAB, hBmAB⟩, _⟩ := pl.line_through A B hAB
+    obtain ⟨mAC, ⟨hAmAC, hCmAC⟩, _⟩ := pl.line_through A C hAC
+    obtain ⟨mBC, ⟨hBmBC, hCmBC⟩, _⟩ := pl.line_through B C hBC
+    by_cases hX : ∃ D : P, σ.toP D = D ∧ D ≠ A ∧ D ≠ B ∧ D ≠ C
+    · obtain ⟨D, hD, hDA, hDB, hDC⟩ := hX
+      rcases hnq A B C D hA hB hC hD hAB hAC (Ne.symm hDA) hBC (Ne.symm hDB) (Ne.symm hDC) with
+        h | ⟨k, hkA, hkB, hkD⟩ | ⟨k, hkA, hkC, hkD⟩ | ⟨k, hkB, hkC, hkD⟩
+      · exact absurd h hn
+      · have hk : k = mAB := line_eq_of_two_points pl hAB hkA hkB hAmAB hBmAB
+        exact ⟨mAB, C, side_cover σ hnq hA hB hC hD hAB hAC hBC hn hAmAB hBmAB (hk ▸ hkD) hDA hDB⟩
+      · have hk : k = mAC := line_eq_of_two_points pl hAC hkA hkC hAmAC hCmAC
+        have hn' : ¬ Collinear3 pl A C B := fun h => hn h.swap23
+        exact ⟨mAC, B, side_cover σ hnq hA hC hB hD hAC hAB hBC.symm hn' hAmAC hCmAC (hk ▸ hkD) hDA hDC⟩
+      · have hk : k = mBC := line_eq_of_two_points pl hBC hkB hkC hBmBC hCmBC
+        have hn' : ¬ Collinear3 pl B C A := fun h => hn (by
+          obtain ⟨ℓ, a, b, c⟩ := h; exact ⟨ℓ, c, a, b⟩)
+        exact ⟨mBC, A, side_cover σ hnq hB hC hA hD hBC hAB.symm hAC.symm hn' hBmBC hCmBC (hk ▸ hkD) hDB hDC⟩
+    · push Not at hX
+      refine ⟨mAB, C, fun x hx => ?_⟩
+      by_cases hxA : x = A
+      · exact Or.inl (hxA ▸ hAmAB)
+      by_cases hxB : x = B
+      · exact Or.inl (hxB ▸ hBmAB)
+      exact Or.inr (hX x hx hxA hxB)
+  · push Not at hcol
+    -- all fixed points are collinear
+    obtain ⟨x, y, hxy, hxF, hyF⟩ : ∃ x y : P, x ≠ y ∧ σ.toP x = x ∧ σ.toP y = y := by
+      have : 1 < σ.fixedPts.card := h3
+      obtain ⟨x, hx, y, hy, hxy⟩ := Finset.one_lt_card.mp this
+      exact ⟨x, y, hxy, by simpa [Collineation.fixedPts] using hx, by simpa [Collineation.fixedPts] using hy⟩
+    obtain ⟨m, ⟨hxm, hym⟩, _⟩ := pl.line_through x y hxy
+    refine ⟨m, x, fun z hz => Or.inl ?_⟩
+    obtain ⟨k, hkx, hky, hkz⟩ := (not_not.mp (fun h => (by
+      have := hcol x y z hxF hyF hz
+      exact absurd (this) h) : ¬¬ Collinear3 pl x y z))
+    exact (line_eq_of_two_points pl hxy hkx hky hxm hym) ▸ hkz
+
+/-- **Fixed structure.** A collineation of order `17` of a plane of order `18` has exactly `3`
+fixed points. -/
+theorem fixedPts_card_eq_three (pl : ProjectivePlane P L 18) (σ : Collineation pl)
+    (hσP : σ.toP ^ 17 = 1) (hσL : σ.toL ^ 17 = 1) (hne : σ.toP ≠ 1) :
+    σ.fixedPts.card = 3 := by
+  have : Fact (Nat.Prime 17) := ⟨by norm_num⟩
+  have hmod := σ.card_fixedPts_modEq 17 hσP
+  rw [pl.card_points] at hmod
+  unfold Nat.ModEq at hmod
+  have hnq := noFixedQuad_of_order pl σ hσP hne
+  have hf3 : 3 ≤ σ.fixedPts.card := by
+    by_contra h
+    have : σ.fixedPts.card < 3 := by omega
+    omega
+  obtain ⟨m, Q, hmQ⟩ := exists_line_point σ hnq (by omega)
+  have hsub : σ.fixedPts ⊆ insert Q (univ.filter fun x => pl.inc x m) := by
+    intro x hx
+    have hxf : σ.toP x = x := by simpa [Collineation.fixedPts] using hx
+    rcases hmQ x hxf with h | h
+    · exact Finset.mem_insert_of_mem (by simpa using h)
+    · exact h ▸ Finset.mem_insert_self _ _
+  have hle : σ.fixedPts.card ≤ 20 := by
+    calc σ.fixedPts.card ≤ (insert Q (univ.filter fun x => pl.inc x m)).card :=
+          Finset.card_le_card hsub
+      _ ≤ (univ.filter fun x => pl.inc x m).card + 1 := Finset.card_insert_le _ _
+      _ = 20 := by rw [pl.card_on_line m]
+  have h20 := no_f20 pl σ hσP hσL
+  omega
+
 end Plane18
