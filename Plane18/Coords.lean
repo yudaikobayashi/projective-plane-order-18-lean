@@ -129,6 +129,52 @@ lemma mem_f {i j : Fin 17} {t : ZMod 17} :
     t ∈ C.f i j ↔ pl.inc (C.Q i) (zact σ.toL t (C.Λ j)) := by
   simp [f]
 
+/-- The point `(i, X) = σ^X Q_i`. -/
+noncomputable def ptG (i : Fin 17) (X : ZMod 17) : P := zact σ.toP X (C.Q i)
+/-- The line `H_{j,y} = σ^y Λ_j`. -/
+noncomputable def lnH (j : Fin 17) (y : ZMod 17) : L := zact σ.toL y (C.Λ j)
+/-- The side point `(k, z) = σ^z s_k`. -/
+noncomputable def ptS (k : Fin 3) (z : ZMod 17) : P := zact σ.toP z (C.sP k)
+/-- The line `V_{k,w} = σ^w v_k`. -/
+noncomputable def lnV (k : Fin 3) (w : ZMod 17) : L := zact σ.toL w (C.vL k)
+
+lemma inc_zact_zact (hσL : σ.toL ^ 17 = 1) (a b : ZMod 17) (z : P) (ℓ : L) :
+    pl.inc (zact σ.toP a z) (zact σ.toL b ℓ) ↔ pl.inc z (zact σ.toL (b - a) ℓ) := by
+  have h : zact σ.toL b ℓ = zact σ.toL a (zact σ.toL (b - a) ℓ) := by
+    rw [← Equiv.Perm.mul_apply, ← zact_add σ.toL hσL]
+    congr 2
+    ring
+  rw [h]
+  exact inc_zact σ a z _
+
+/-- (I1) -/
+lemma inc_ptG_lnH (i : Fin 17) (X : ZMod 17) (j : Fin 17) (y : ZMod 17) :
+    pl.inc (C.ptG i X) (C.lnH j y) ↔ y - X ∈ C.f i j := by
+  rw [mem_f]
+  exact inc_zact_zact C.hσL X y (C.Q i) (C.Λ j)
+
+/-- (I2) -/
+lemma inc_ptS_lnH (k : Fin 3) (z : ZMod 17) (j : Fin 17) (y : ZMod 17) :
+    pl.inc (C.ptS k z) (C.lnH j y) ↔ y - z = C.s k j := by
+  constructor
+  · intro h
+    exact C.s_unique ((inc_zact_zact C.hσL z y (C.sP k) (C.Λ j)).mp h)
+  · intro h
+    rw [ptS, lnH, inc_zact_zact C.hσL]
+    rw [h]
+    exact C.inc_s k j
+
+/-- (I3) -/
+lemma inc_ptG_lnV (i : Fin 17) (X : ZMod 17) (k : Fin 3) (w : ZMod 17) :
+    pl.inc (C.ptG i X) (C.lnV k w) ↔ w - X = C.u k i := by
+  constructor
+  · intro h
+    exact C.u_unique ((inc_zact_zact C.hσL X w (C.Q i) (C.vL k)).mp h)
+  · intro h
+    rw [ptG, lnV, inc_zact_zact C.hσL]
+    rw [h]
+    exact C.inc_u k i
+
 end Coords
 
 end Plane18
