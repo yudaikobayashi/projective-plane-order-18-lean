@@ -131,4 +131,100 @@ lemma perm_u (C : Coords T) (π : Equiv.Perm (Fin 3)) (k : Fin 3) (i : Fin 17) :
 
 end Coords
 
+/-- The net of normal coordinates. -/
+noncomputable def netSet {pl : ProjectivePlane P L 18} {σ : Collineation pl} {T : Tri pl σ}
+    (C : Coords T) : Finset (ZMod 17 × ZMod 17) :=
+  univ.image fun j => (C.s 1 j, C.s 2 j)
+
+/-- A finite set of pairs is the net of normal coordinates of some collineation of order 17. -/
+def Realizable (pl : ProjectivePlane P L 18) (Γ : Finset (ZMod 17 × ZMod 17)) : Prop :=
+  ∃ (σ : Collineation pl) (_ : σ.toP ^ 17 = 1) (_ : σ.toL ^ 17 = 1) (_ : σ.toP ≠ 1)
+    (T : Tri pl σ) (C : Coords T), C.Normal ∧ netSet C = Γ
+
+lemma swap12_0 : (Equiv.swap (1 : Fin 3) 2) 0 = 0 := by decide
+lemma swap12_1 : (Equiv.swap (1 : Fin 3) 2) 1 = 2 := by decide
+lemma swap12_2 : (Equiv.swap (1 : Fin 3) 2) 2 = 1 := by decide
+lemma swap01_0 : (Equiv.swap (0 : Fin 3) 1) 0 = 1 := by decide
+lemma swap01_1 : (Equiv.swap (0 : Fin 3) 1) 1 = 0 := by decide
+lemma swap01_2 : (Equiv.swap (0 : Fin 3) 1) 2 = 2 := by decide
+
+section closure
+
+variable {pl : ProjectivePlane P L 18}
+
+/-- Translations of the net. -/
+theorem Realizable.translate {Γ : Finset (ZMod 17 × ZMod 17)} (h : Realizable pl Γ) (a b : ZMod 17) :
+    Realizable pl (Γ.image fun p => (p.1 + a, p.2 + b)) := by
+  obtain ⟨σ, hσP, hσL, hne, T, C, hn, hΓ⟩ := h
+  let τ : Fin 3 → ZMod 17 := fun k => if k = 1 then a else if k = 2 then b else 0
+  refine ⟨σ, hσP, hσL, hne, T, C.reindex (fun _ => 0) (fun _ => 0) τ, ?_, ?_⟩
+  · refine ⟨fun j => ?_, fun i => ?_⟩
+    · rw [C.reindex_s]; simp [τ, hn.1 j]
+    · rw [C.reindex_u]; simp [τ, hn.2 i]
+  · rw [← hΓ]
+    ext ⟨x, y⟩
+    simp only [netSet, Finset.mem_image, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨j, hj⟩
+      refine ⟨(C.s 1 j, C.s 2 j), ⟨j, rfl⟩, ?_⟩
+      rw [C.reindex_s, C.reindex_s] at hj
+      simp only [τ] at hj
+      simpa using hj
+    · rintro ⟨_, ⟨j, rfl⟩, h⟩
+      refine ⟨j, ?_⟩
+      rw [C.reindex_s, C.reindex_s]
+      simp only [τ]
+      simpa using h
+
+/-- The transposition `(x, y) ↦ (y, x)` of the net. -/
+theorem Realizable.swap12 {Γ : Finset (ZMod 17 × ZMod 17)} (h : Realizable pl Γ) :
+    Realizable pl (Γ.image fun p => (p.2, p.1)) := by
+  obtain ⟨σ, hσP, hσL, hne, T, C, hn, hΓ⟩ := h
+  refine ⟨σ, hσP, hσL, hne, T.perm (Equiv.swap 1 2), C.perm (Equiv.swap 1 2), ?_, ?_⟩
+  · refine ⟨fun j => ?_, fun i => ?_⟩
+    · rw [C.perm_s, swap12_0]; exact hn.1 j
+    · rw [C.perm_u, swap12_0]; exact hn.2 i
+  · rw [← hΓ]
+    ext ⟨x, y⟩
+    simp only [netSet, Finset.mem_image, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨j, hj⟩
+      refine ⟨(C.s 1 j, C.s 2 j), ⟨j, rfl⟩, ?_⟩
+      rw [C.perm_s, C.perm_s, swap12_1, swap12_2] at hj
+      simpa using hj
+    · rintro ⟨_, ⟨j, rfl⟩, h⟩
+      refine ⟨j, ?_⟩
+      rw [C.perm_s, C.perm_s, swap12_1, swap12_2]
+      simpa using h
+
+/-- The transposition `(x, y) ↦ (-x, y - x)` of the net. -/
+theorem Realizable.swap01 {Γ : Finset (ZMod 17 × ZMod 17)} (h : Realizable pl Γ) :
+    Realizable pl (Γ.image fun p => (-p.1, p.2 - p.1)) := by
+  obtain ⟨σ, hσP, hσL, hne, T, C, hn, hΓ⟩ := h
+  let π : Equiv.Perm (Fin 3) := Equiv.swap 0 1
+  let C1 := C.perm π
+  refine ⟨σ, hσP, hσL, hne, T.perm π,
+    C1.reindex (fun i => -C1.u 0 i) (fun j => C1.s 0 j) (fun _ => 0), ?_, ?_⟩
+  · refine ⟨fun j => ?_, fun i => ?_⟩
+    · rw [C1.reindex_s]; ring
+    · rw [C1.reindex_u]; ring
+  · rw [← hΓ]
+    ext ⟨x, y⟩
+    simp only [netSet, Finset.mem_image, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨j, hj⟩
+      refine ⟨(C.s 1 j, C.s 2 j), ⟨j, rfl⟩, ?_⟩
+      rw [C1.reindex_s, C1.reindex_s] at hj
+      simp only [C1, Coords.perm_s, π, swap01_0, swap01_1, swap01_2] at hj
+      simp [hn.1 j] at hj
+      simpa using hj
+    · rintro ⟨_, ⟨j, rfl⟩, h⟩
+      refine ⟨j, ?_⟩
+      rw [C1.reindex_s, C1.reindex_s]
+      simp only [C1, Coords.perm_s, π, swap01_0, swap01_1, swap01_2]
+      simp [hn.1 j]
+      simpa using h
+
+end closure
+
 end Plane18
