@@ -1,0 +1,28 @@
+# Plan and log (plane18-lean)
+
+Goal: formalise, piece by piece, the argument that a projective plane of order 18 has no
+collineation of order 17 (`finite-projective-plane-order-18`, `paper/main.tex`). Not the computation.
+
+Rules: CPU low (Idle priority, few threads, no parallel builds). Do not push anywhere without being
+told. Commit locally with the noreply identity; each commit message ends with
+`Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`. Write files with the Edit/Write tools
+(python/sed in this environment mangle backslashes in LaTeX, not an issue for Lean files).
+Build: `export PATH="$HOME/.elan/bin:$PATH"; lake build Plane18`. Single files: `lake env lean <file>`.
+After each finished piece: `#print axioms`, `grep -c sorry`, commit, add a line to the log below.
+
+## Roadmap (order)
+
+1. `Plane18/Plane.lean`: finite projective plane of order `n` (points, lines, incidence; `n^2+n+1` points, `n+1` per line,
+   two points on exactly one line, two lines meet in exactly one point); the incidence matrix `N` with `N N^T = n I + J`.
+2. `Plane18/Collineation.lean`: collineation (bijection of points and lines preserving incidence); prime order `p`;
+   Lemma `orbits` of the paper (orbit lengths 1 or p; `f = n^2+n+1 mod p`; fixed lines carry `n+1 mod p` fixed points;
+   equal numbers of fixed points and fixed lines; line through two fixed points is fixed).
+3. Fixed structure (Theorem `fixed` of the paper): quadrangle lemma / no-quadrangle lemma; `f in {3,20}` for `n=18,p=17`
+   (uses Bruck's subplane bound `m^2 <= n`, a quoted fact: take it as a hypothesis).
+4. Orbit matrix `A_ab = sum_k zeta^k N[x_a, sigma^k y_b]` and `A^* A = n I_r` (needs the Hermitian-form computation).
+   Then combine with `no_odd_size` for the homology case (`f = 20`, `r = 19`).
+5. (Hard) triangle case: coordinates, normal form, reduction to orthomorphisms of Z/17. Only after 1-4.
+
+## Log
+
+- 2026-11-22: `NormParity.lean` (algebraic core of the norm-parity lemma) and `Order17.lean` (`no_odd_size`) done, no sorry.
