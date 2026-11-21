@@ -8,3 +8,4 @@ import Plane18.NormParityGeom
 import Plane18.Reps
 import Plane18.Homology
 import Plane18.FixedStructure
+import Plane18.Triangle
