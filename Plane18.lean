@@ -12,3 +12,4 @@ import Plane18.Triangle
 import Plane18.OrbitStructure
 import Plane18.Coords
 import Plane18.Identities
+import Plane18.Gauge
