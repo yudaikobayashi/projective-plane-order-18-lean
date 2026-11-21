@@ -227,4 +227,171 @@ theorem Realizable.swap01 {Γ : Finset (ZMod 17 × ZMod 17)} (h : Realizable pl 
 
 end closure
 
+/-! ### Scalars: replacing `σ` by a power -/
+
+/-- The power `σ^m` of a collineation. -/
+def Collineation.pow {pl : ProjectivePlane P L 18} (σ : Collineation pl) (m : ℕ) : Collineation pl where
+  toP := σ.toP ^ m
+  toL := σ.toL ^ m
+  inc_iff := fun x ℓ => inc_pow σ m x ℓ
+
+section scalar
+
+variable {pl : ProjectivePlane P L 18}
+
+lemma zact_pow_eq {α : Type*} [Fintype α] (g : Equiv.Perm α) (hg : g ^ 17 = 1) (m X : ZMod 17) (z : α) :
+    zact (g ^ m.val) X z = zact g (m * X) z := by
+  unfold zact
+  rw [← pow_mul, ZMod.val_mul]
+  exact congrFun (congrArg (fun h : Equiv.Perm α => (h : α → α)) (pow_mod_eq_of_pow_eq_one hg _).symm) z
+
+lemma fixed_of_pow_fixed {α : Type*} [Fintype α] (g : Equiv.Perm α) (hg : g ^ 17 = 1) {m : ZMod 17}
+    (hm : m ≠ 0) {z : α} (h : (g ^ m.val) z = z) : g z = z := by
+  by_contra hz
+  have h2 : zact g m z = z := h
+  exact hm (zact_free g 17 hg hz h2)
+
+lemma cover_scale {α : Type*} [Fintype α] (g : Equiv.Perm α) (hg : g ^ 17 = 1) {ι : Type*} (R : ι → α)
+    (S : Finset α) {m : ZMod 17} (hm : m ≠ 0)
+    (hcover : ∀ z ∈ S, ∃! ik : ι × ZMod 17, z = zact g ik.2 (R ik.1)) :
+    ∀ z ∈ S, ∃! ik : ι × ZMod 17, z = zact (g ^ m.val) ik.2 (R ik.1) := by
+  intro z hz
+  obtain ⟨⟨i0, X0⟩, h0, huniq⟩ := hcover z hz
+  refine ⟨(i0, m⁻¹ * X0), ?_, ?_⟩
+  · show z = zact (g ^ m.val) (m⁻¹ * X0) (R i0)
+    rw [zact_pow_eq g hg, ← mul_assoc, mul_inv_cancel₀ hm, one_mul]
+    exact h0
+  · rintro ⟨i, X⟩ h
+    have h' : z = zact g (m * X) (R i) := by
+      have : z = zact (g ^ m.val) X (R i) := h
+      rwa [zact_pow_eq g hg] at this
+    have := huniq (i, m * X) h'
+    have e1 : i = i0 := (Prod.ext_iff.mp this).1
+    have e2 : m * X = X0 := (Prod.ext_iff.mp this).2
+    subst e1
+    refine Prod.ext rfl ?_
+    show X = m⁻¹ * X0
+    rw [← e2, ← mul_assoc, inv_mul_cancel₀ hm, one_mul]
+
+lemma cover_scale_single {α : Type*} [Fintype α] (g : Equiv.Perm α) (hg : g ^ 17 = 1) (r : α)
+    (S : Finset α) {m : ZMod 17} (hm : m ≠ 0)
+    (hcover : ∀ z ∈ S, ∃! x : ZMod 17, z = zact g x r) :
+    ∀ z ∈ S, ∃! x : ZMod 17, z = zact (g ^ m.val) x r := by
+  intro z hz
+  obtain ⟨x0, h0, huniq⟩ := hcover z hz
+  refine ⟨m⁻¹ * x0, ?_, ?_⟩
+  · show z = zact (g ^ m.val) (m⁻¹ * x0) r
+    rw [zact_pow_eq g hg, ← mul_assoc, mul_inv_cancel₀ hm, one_mul]
+    exact h0
+  · intro x h
+    have h' : z = zact g (m * x) r := by
+      have : z = zact (g ^ m.val) x r := h
+      rwa [zact_pow_eq g hg] at this
+    have := huniq (m * x) h'
+    show x = m⁻¹ * x0
+    rw [← this, ← mul_assoc, inv_mul_cancel₀ hm, one_mul]
+
+/-- The triangle for `σ^m`. -/
+def Tri.pow {σ : Collineation pl} (T : Tri pl σ) (hσP : σ.toP ^ 17 = 1) (hσL : σ.toL ^ 17 = 1)
+    (m : ZMod 17) (hm : m ≠ 0) : Tri pl (σ.pow m.val) where
+  vtx := T.vtx
+  side := T.side
+  vtx_inj := T.vtx_inj
+  side_inj := T.side_inj
+  vtx_fixed := fun a => Equiv.Perm.pow_apply_eq_self_of_apply_eq_self (T.vtx_fixed a) _
+  side_fixed := fun k => Equiv.Perm.pow_apply_eq_self_of_apply_eq_self (T.side_fixed k) _
+  inc_iff := T.inc_iff
+  fixedPts_eq := fun z => by
+    rw [← T.fixedPts_eq z]
+    constructor
+    · intro h; exact fixed_of_pow_fixed σ.toP hσP hm h
+    · intro h; exact Equiv.Perm.pow_apply_eq_self_of_apply_eq_self h _
+  fixedLines_eq := fun ℓ => by
+    rw [← T.fixedLines_eq ℓ]
+    constructor
+    · intro h; exact fixed_of_pow_fixed σ.toL hσL hm h
+    · intro h; exact Equiv.Perm.pow_apply_eq_self_of_apply_eq_self h _
+
+lemma pow_toP_pow (σ : Collineation pl) (hσP : σ.toP ^ 17 = 1) (m : ℕ) :
+    ((σ.pow m).toP) ^ 17 = 1 := by
+  show (σ.toP ^ m) ^ 17 = 1
+  rw [← pow_mul, mul_comm, pow_mul, hσP, one_pow]
+
+lemma pow_toL_pow (σ : Collineation pl) (hσL : σ.toL ^ 17 = 1) (m : ℕ) :
+    ((σ.pow m).toL) ^ 17 = 1 := by
+  show (σ.toL ^ m) ^ 17 = 1
+  rw [← pow_mul, mul_comm, pow_mul, hσL, one_pow]
+
+/-- Coordinates for `σ^m` with the same representatives. -/
+noncomputable def Coords.pow {σ : Collineation pl} {T : Tri pl σ} (C : Coords T) (m : ZMod 17)
+    (hm : m ≠ 0) : Coords (T.pow C.hσP C.hσL m hm) where
+  hσP := pow_toP_pow σ C.hσP _
+  hσL := pow_toL_pow σ C.hσL _
+  Q := C.Q
+  Λ := C.Λ
+  sP := C.sP
+  vL := C.vL
+  Q_gen := C.Q_gen
+  Q_cover := cover_scale σ.toP C.hσP C.Q T.genPts hm C.Q_cover
+  Λ_gen := C.Λ_gen
+  Λ_cover := cover_scale σ.toL C.hσL C.Λ T.genLines hm C.Λ_cover
+  sP_mem := C.sP_mem
+  sP_inc := C.sP_inc
+  sP_cover := fun k => cover_scale_single σ.toP C.hσP (C.sP k) (T.sidePts k) hm (C.sP_cover k)
+  vL_mem := C.vL_mem
+  vL_cover := fun k => cover_scale_single σ.toL C.hσL (C.vL k) (T.vLines k) hm (C.vL_cover k)
+
+lemma Coords.pow_s {σ : Collineation pl} {T : Tri pl σ} (C : Coords T) (m : ZMod 17) (hm : m ≠ 0)
+    (k : Fin 3) (j : Fin 17) : (C.pow m hm).s k j = m⁻¹ * C.s k j := by
+  have h := (C.pow m hm).inc_s k j
+  change pl.inc (C.sP k) (zact (σ.toL ^ m.val) ((C.pow m hm).s k j) (C.Λ j)) at h
+  rw [zact_pow_eq σ.toL C.hσL] at h
+  have := C.s_unique h
+  rw [← this, ← mul_assoc, inv_mul_cancel₀ hm, one_mul]
+
+lemma Coords.pow_u {σ : Collineation pl} {T : Tri pl σ} (C : Coords T) (m : ZMod 17) (hm : m ≠ 0)
+    (k : Fin 3) (i : Fin 17) : (C.pow m hm).u k i = m⁻¹ * C.u k i := by
+  have h := (C.pow m hm).inc_u k i
+  change pl.inc (C.Q i) (zact (σ.toL ^ m.val) ((C.pow m hm).u k i) (C.vL k)) at h
+  rw [zact_pow_eq σ.toL C.hσL] at h
+  have := C.u_unique h
+  rw [← this, ← mul_assoc, inv_mul_cancel₀ hm, one_mul]
+
+/-- Scalars: multiplying the net by `c ≠ 0`. -/
+theorem Realizable.scale {Γ : Finset (ZMod 17 × ZMod 17)} (h : Realizable pl Γ) {c : ZMod 17}
+    (hc : c ≠ 0) : Realizable pl (Γ.image fun p => (c * p.1, c * p.2)) := by
+  obtain ⟨σ, hσP, hσL, hne, T, C, hn, hΓ⟩ := h
+  have hm : c⁻¹ ≠ 0 := inv_ne_zero hc
+  have hmv : (c⁻¹).val ≠ 0 := by
+    intro h0
+    exact hm ((ZMod.val_eq_zero _).mp h0)
+  have hmlt : (c⁻¹).val < 17 := ZMod.val_lt _
+  refine ⟨σ.pow (c⁻¹).val, pow_toP_pow σ hσP _, pow_toL_pow σ hσL _, ?_,
+    T.pow hσP hσL c⁻¹ hm, C.pow c⁻¹ hm, ?_, ?_⟩
+  · -- `σ^m ≠ 1`
+    intro h1
+    have h2 : σ.toP ^ (c⁻¹).val = 1 := h1
+    have hord : orderOf σ.toP = 17 := orderOf_eq_prime hσP hne
+    have := orderOf_dvd_of_pow_eq_one h2
+    rw [hord] at this
+    have := Nat.le_of_dvd (Nat.pos_of_ne_zero hmv) this
+    omega
+  · refine ⟨fun j => ?_, fun i => ?_⟩
+    · rw [C.pow_s]; simp [hn.1 j]
+    · rw [C.pow_u]; simp [hn.2 i]
+  · rw [← hΓ]
+    ext ⟨x, y⟩
+    simp only [netSet, Finset.mem_image, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨j, hj⟩
+      refine ⟨(C.s 1 j, C.s 2 j), ⟨j, rfl⟩, ?_⟩
+      rw [C.pow_s, C.pow_s] at hj
+      simpa [inv_inv] using hj
+    · rintro ⟨_, ⟨j, rfl⟩, h⟩
+      refine ⟨j, ?_⟩
+      rw [C.pow_s, C.pow_s]
+      simpa [inv_inv] using h
+
+end scalar
+
 end Plane18
