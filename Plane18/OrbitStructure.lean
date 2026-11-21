@@ -1,0 +1,226 @@
+import Plane18.Triangle
+import Plane18.Reps
+
+/-!
+# Orbit structure for the triangle case (Lemma "Orbit structure" of the paper)
+
+A packaged triangle: three fixed points `vtx k`, three fixed lines `side k` with
+`vtx a ∈ side k ↔ a ≠ k`, and these are all the fixed points and lines.
+-/
+
+open Finset Equiv
+open scoped Classical
+
+namespace Plane18
+
+variable {P L : Type*} [Fintype P] [Fintype L]
+
+/-- The triangle of fixed points and fixed lines of a collineation. -/
+structure Tri (pl : ProjectivePlane P L 18) (σ : Collineation pl) where
+  vtx : Fin 3 → P
+  side : Fin 3 → L
+  vtx_inj : Function.Injective vtx
+  side_inj : Function.Injective side
+  vtx_fixed : ∀ a, σ.toP (vtx a) = vtx a
+  side_fixed : ∀ k, σ.toL (side k) = side k
+  inc_iff : ∀ a k, pl.inc (vtx a) (side k) ↔ a ≠ k
+  fixedPts_eq : ∀ z, σ.toP z = z ↔ ∃ a, z = vtx a
+  fixedLines_eq : ∀ ℓ, σ.toL ℓ = ℓ ↔ ∃ k, ℓ = side k
+
+theorem nonempty_tri (pl : ProjectivePlane P L 18) (σ : Collineation pl)
+    (hσP : σ.toP ^ 17 = 1) (hσL : σ.toL ^ 17 = 1) (hne : σ.toP ≠ 1) : Nonempty (Tri pl σ) := by
+  obtain ⟨P0, P1, P2, L0, L1, L2, hF, h01, h02, h12, hncol, h1L0, h2L0, hn0, h0L1, h2L1, hn1,
+    h0L2, h1L2, hn2, hFL, hL01, hL02, hL12⟩ := triangle_structure pl σ hσP hσL hne
+  have hfix : ∀ x, x ∈ σ.fixedPts ↔ σ.toP x = x := by intro x; simp [Collineation.fixedPts]
+  have hlfix : ∀ ℓ, ℓ ∈ σ.fixedLines ↔ σ.toL ℓ = ℓ := by intro ℓ; simp [Collineation.fixedLines]
+  refine ⟨⟨![P0, P1, P2], ![L0, L1, L2], ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+  · intro a b h
+    fin_cases a <;> fin_cases b <;> simp_all
+  · intro a b h
+    fin_cases a <;> fin_cases b <;> simp_all
+  · intro a
+    rw [← hfix, hF]
+    fin_cases a <;> simp
+  · intro k
+    rw [← hlfix, hFL]
+    fin_cases k <;> simp
+  · intro a k
+    fin_cases a <;> fin_cases k <;> simp_all
+  · intro z
+    rw [← hfix, hF]
+    simp only [Finset.mem_insert, Finset.mem_singleton]
+    constructor
+    · rintro (rfl | rfl | rfl)
+      · exact ⟨0, rfl⟩
+      · exact ⟨1, rfl⟩
+      · exact ⟨2, rfl⟩
+    · rintro ⟨a, rfl⟩
+      fin_cases a <;> simp
+  · intro ℓ
+    rw [← hlfix, hFL]
+    simp only [Finset.mem_insert, Finset.mem_singleton]
+    constructor
+    · rintro (rfl | rfl | rfl)
+      · exact ⟨0, rfl⟩
+      · exact ⟨1, rfl⟩
+      · exact ⟨2, rfl⟩
+    · rintro ⟨k, rfl⟩
+      fin_cases k <;> simp
+
+section generic
+
+variable {α : Type*} [Fintype α] (g : Equiv.Perm α) (p : ℕ) [hp : Fact p.Prime]
+
+lemma zact_mem {S : Finset α} (hS : ∀ z ∈ S, g z ∈ S) {z : α} (hz : z ∈ S) (k : ZMod p) :
+    zact g k z ∈ S := by
+  unfold zact
+  have : ∀ m : ℕ, (g ^ m) z ∈ S := by
+    intro m
+    induction m with
+    | zero => simpa using hz
+    | succ m ih =>
+      rw [pow_succ', Equiv.Perm.mul_apply]
+      exact hS _ ih
+  exact this _
+
+/-- An invariant set of `p` non-fixed points is a single orbit. -/
+lemma single_orbit (hg : g ^ p = 1) {S : Finset α} (hS : ∀ z ∈ S, g z ∈ S)
+    (hmoved : ∀ z ∈ S, g z ≠ z) (hcard : S.card = p) {s : α} (hs : s ∈ S) :
+    ∀ z ∈ S, ∃! m : ZMod p, z = zact g m s := by
+  have hinj : Function.Injective (fun m : ZMod p => zact g m s) := by
+    intro m m' h
+    simp only at h
+    have h2 : zact g (-m' + m) s = s := by
+      rw [zact_add g hg, Equiv.Perm.mul_apply, h, ← Equiv.Perm.mul_apply, ← zact_add g hg,
+        neg_add_cancel, zact_zero]; rfl
+    have := zact_free g p hg (hmoved s hs) h2
+    linear_combination this
+  have himg : (Finset.univ.image fun m : ZMod p => zact g m s) = S := by
+    apply Finset.eq_of_subset_of_card_le
+    · intro z hz
+      simp only [Finset.mem_image, mem_univ, true_and] at hz
+      obtain ⟨m, rfl⟩ := hz
+      exact zact_mem g p hS hs m
+    · rw [hcard, Finset.card_image_of_injective _ hinj]
+      simp
+  intro z hz
+  rw [← himg] at hz
+  simp only [Finset.mem_image, mem_univ, true_and] at hz
+  obtain ⟨m, hm⟩ := hz
+  exact ⟨m, hm.symm, fun m' hm' => hinj (hm'.symm.trans hm.symm)⟩
+
+end generic
+
+namespace Tri
+
+variable {pl : ProjectivePlane P L 18} {σ : Collineation pl} (T : Tri pl σ)
+
+/-- Non-vertex points of the side `k` (the paper's `S_k`). -/
+noncomputable def sidePts (k : Fin 3) : Finset P :=
+  univ.filter fun z => pl.inc z (T.side k) ∧ ∀ a, z ≠ T.vtx a
+
+/-- Lines through the vertex `k` other than the sides (the paper's `V_k`). -/
+noncomputable def vLines (k : Fin 3) : Finset L :=
+  univ.filter fun m => pl.inc (T.vtx k) m ∧ ∀ j, m ≠ T.side j
+
+lemma card_sidePts (k : Fin 3) : (T.sidePts k).card = 17 := by
+  have h1 : (univ.filter fun z => pl.inc z (T.side k)).card = 19 := pl.card_on_line _
+  have h2 : ((univ.filter fun z => pl.inc z (T.side k)).filter fun z => ∃ a, z = T.vtx a).card
+      = 2 := by
+    have : ((univ.filter fun z => pl.inc z (T.side k)).filter fun z => ∃ a, z = T.vtx a)
+        = (univ.filter fun a : Fin 3 => a ≠ k).image T.vtx := by
+      ext z
+      simp only [Finset.mem_filter, mem_univ, true_and, Finset.mem_image]
+      constructor
+      · rintro ⟨hz, a, rfl⟩
+        exact ⟨a, (T.inc_iff a k).mp hz, rfl⟩
+      · rintro ⟨a, ha, rfl⟩
+        exact ⟨(T.inc_iff a k).mpr ha, a, rfl⟩
+    rw [this, Finset.card_image_of_injective _ T.vtx_inj]
+    fin_cases k <;> decide
+  have := Finset.card_filter_add_card_filter_not (s := univ.filter fun z => pl.inc z (T.side k))
+    (fun z => ∃ a, z = T.vtx a)
+  have hS : T.sidePts k = (univ.filter fun z => pl.inc z (T.side k)).filter
+      (fun z => ¬ ∃ a, z = T.vtx a) := by
+    ext z
+    simp [sidePts]
+  rw [hS]
+  omega
+
+lemma card_vLines (k : Fin 3) : (T.vLines k).card = 17 := by
+  have h1 : (univ.filter fun m => pl.inc (T.vtx k) m).card = 19 := pl.card_through _
+  have h2 : ((univ.filter fun m => pl.inc (T.vtx k) m).filter fun m => ∃ j, m = T.side j).card
+      = 2 := by
+    have : ((univ.filter fun m => pl.inc (T.vtx k) m).filter fun m => ∃ j, m = T.side j)
+        = (univ.filter fun j : Fin 3 => j ≠ k).image T.side := by
+      ext m
+      simp only [Finset.mem_filter, mem_univ, true_and, Finset.mem_image]
+      constructor
+      · rintro ⟨hm, j, rfl⟩
+        exact ⟨j, fun h => (T.inc_iff k j).mp hm h.symm, rfl⟩
+      · rintro ⟨j, hj, rfl⟩
+        exact ⟨(T.inc_iff k j).mpr (Ne.symm hj), j, rfl⟩
+    rw [this, Finset.card_image_of_injective _ T.side_inj]
+    fin_cases k <;> decide
+  have := Finset.card_filter_add_card_filter_not (s := univ.filter fun m => pl.inc (T.vtx k) m)
+    (fun m => ∃ j, m = T.side j)
+  have hV : T.vLines k = (univ.filter fun m => pl.inc (T.vtx k) m).filter
+      (fun m => ¬ ∃ j, m = T.side j) := by
+    ext m
+    simp [vLines]
+  rw [hV]
+  omega
+
+lemma sidePts_inv {k : Fin 3} {z : P} (hz : z ∈ T.sidePts k) : σ.toP z ∈ T.sidePts k := by
+  simp only [sidePts, Finset.mem_filter, mem_univ, true_and] at hz ⊢
+  refine ⟨?_, fun a h => hz.2 a ?_⟩
+  · have := (σ.inc_iff z (T.side k)).mpr hz.1
+    rwa [T.side_fixed] at this
+  · apply σ.toP.injective
+    rw [← h]
+    rw [h, T.vtx_fixed]
+
+lemma sidePts_moved {k : Fin 3} {z : P} (hz : z ∈ T.sidePts k) : σ.toP z ≠ z := by
+  intro h
+  obtain ⟨a, ha⟩ := (T.fixedPts_eq z).mp h
+  simp only [sidePts, Finset.mem_filter, mem_univ, true_and] at hz
+  exact hz.2 a ha
+
+lemma vLines_inv {k : Fin 3} {m : L} (hm : m ∈ T.vLines k) : σ.toL m ∈ T.vLines k := by
+  simp only [vLines, Finset.mem_filter, mem_univ, true_and] at hm ⊢
+  refine ⟨?_, fun j h => hm.2 j ?_⟩
+  · have := (σ.inc_iff (T.vtx k) m).mpr hm.1
+    rwa [T.vtx_fixed] at this
+  · apply σ.toL.injective
+    rw [← h]
+    rw [h, T.side_fixed]
+
+lemma vLines_moved {k : Fin 3} {m : L} (hm : m ∈ T.vLines k) : σ.toL m ≠ m := by
+  intro h
+  obtain ⟨j, hj⟩ := (T.fixedLines_eq m).mp h
+  simp only [vLines, Finset.mem_filter, mem_univ, true_and] at hm
+  exact hm.2 j hj
+
+/-- `S_k` is one orbit of length `17` (paper, Lemma "Orbit structure" (a)). -/
+theorem sidePts_orbit (hσP : σ.toP ^ 17 = 1) (k : Fin 3) :
+    ∃ s ∈ T.sidePts k, ∀ z ∈ T.sidePts k, ∃! m : ZMod 17, z = zact σ.toP m s := by
+  have : Fact (Nat.Prime 17) := ⟨by norm_num⟩
+  have hne : (T.sidePts k).Nonempty := by
+    rw [← Finset.card_pos, T.card_sidePts]; norm_num
+  obtain ⟨s, hs⟩ := hne
+  exact ⟨s, hs, single_orbit σ.toP 17 hσP (fun z hz => T.sidePts_inv hz)
+    (fun z hz => T.sidePts_moved hz) (T.card_sidePts k) hs⟩
+
+/-- `V_k` is one orbit of length `17` (paper, Lemma "Orbit structure" (b)). -/
+theorem vLines_orbit (hσL : σ.toL ^ 17 = 1) (k : Fin 3) :
+    ∃ v ∈ T.vLines k, ∀ m ∈ T.vLines k, ∃! w : ZMod 17, m = zact σ.toL w v := by
+  have : Fact (Nat.Prime 17) := ⟨by norm_num⟩
+  have hne : (T.vLines k).Nonempty := by
+    rw [← Finset.card_pos, T.card_vLines]; norm_num
+  obtain ⟨v, hv⟩ := hne
+  exact ⟨v, hv, single_orbit σ.toL 17 hσL (fun m hm => T.vLines_inv hm)
+    (fun m hm => T.vLines_moved hm) (T.card_vLines k) hv⟩
+
+end Tri
+
+end Plane18
