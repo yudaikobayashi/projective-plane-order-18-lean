@@ -349,6 +349,192 @@ theorem ident_III_ne (j : Fin 17) (k : Fin 3) (i : Fin 17) (t : ZMod 17) (ht : t
   have h2 := hZ _ ⟨hS, hSV⟩
   exact C.ptG_ne_ptS i (-t) k w (h1.trans h2.symm)
 
+/-- (IV): for `a ≠ b`, `j ↦ s^a_j - s^b_j` is a bijection onto `ℤ/17`. -/
+theorem ident_IV {a b : Fin 3} (hab : a ≠ b) (d : ZMod 17) :
+    ∃! j : Fin 17, C.s a j - C.s b j = d := by
+  have hAB : C.ptS a 0 ≠ C.ptS b d := C.ptS_ne_ptS hab 0 d
+  obtain ⟨lam, ⟨hA, hB⟩, hlam⟩ := pl.line_through _ _ hAB
+  have hgen := C.genLine_of_two_sides hab hA hB
+  obtain ⟨j, y, hl⟩ := C.exists_lnH hgen
+  rw [hl] at hA hB hlam
+  have h1 := (C.inc_ptS_lnH a 0 j y).mp hA
+  have h2 := (C.inc_ptS_lnH b d j y).mp hB
+  refine ⟨j, ?_, ?_⟩
+  · linear_combination h2 - h1
+  · intro j' hj'
+    have hA' : pl.inc (C.ptS a 0) (C.lnH j' (C.s a j')) := (C.inc_ptS_lnH a 0 j' (C.s a j')).mpr (by
+      ring)
+    have hB' : pl.inc (C.ptS b d) (C.lnH j' (C.s a j')) := (C.inc_ptS_lnH b d j' (C.s a j')).mpr (by
+      linear_combination hj')
+    exact (C.lnH_inj (hlam _ ⟨hA', hB'⟩)).1
+
+/-- (V), the three `δ_k` are distinct. -/
+theorem ident_V_distinct {i i' : Fin 17} (hii : i ≠ i') {k k' : Fin 3} (hkk : k ≠ k')
+    (h : C.u k i - C.u k i' = C.u k' i - C.u k' i') : False := by
+  set δ := C.u k i - C.u k i' with hδ
+  have hAB : C.ptG i 0 ≠ C.ptG i' δ := fun h' => hii (C.ptG_inj h').1
+  have hAV : pl.inc (C.ptG i 0) (C.lnV k (C.u k i)) := (C.inc_ptG_lnV i 0 k _).mpr (by simp)
+  have hBV : pl.inc (C.ptG i' δ) (C.lnV k (C.u k i)) := (C.inc_ptG_lnV i' δ k _).mpr (by
+    rw [hδ]; ring)
+  have hAV' : pl.inc (C.ptG i 0) (C.lnV k' (C.u k' i)) := (C.inc_ptG_lnV i 0 k' _).mpr (by simp)
+  have hBV' : pl.inc (C.ptG i' δ) (C.lnV k' (C.u k' i)) := (C.inc_ptG_lnV i' δ k' _).mpr (by
+    rw [h]; ring)
+  obtain ⟨lam, _, hlam⟩ := pl.line_through _ _ hAB
+  have e1 := hlam _ ⟨hAV, hBV⟩
+  have e2 := hlam _ ⟨hAV', hBV'⟩
+  have := e1.trans e2.symm
+  -- both lines pass through `vtx k` and `vtx k'`, but only one vertex lies on each
+  have hv : pl.inc (T.vtx k) (C.lnV k' (C.u k' i)) := by
+    rw [← this]; exact (C.inc_vtx_lnV k k _).mpr rfl
+  exact hkk ((C.inc_vtx_lnV k k' _).mp hv)
+
+/-- (V), existence and uniqueness for `X ∉ {δ_k}`. -/
+theorem ident_V {i i' : Fin 17} (hii : i ≠ i') (X : ZMod 17)
+    (hX : ∀ k, X ≠ C.u k i - C.u k i') :
+    ∃! jy : Fin 17 × ZMod 17, jy.2 ∈ C.f i jy.1 ∧ jy.2 - X ∈ C.f i' jy.1 := by
+  have hAB : C.ptG i 0 ≠ C.ptG i' X := fun h' => hii (C.ptG_inj h').1
+  obtain ⟨lam, ⟨hA, hB⟩, hlam⟩ := pl.line_through _ _ hAB
+  have hgen : lam ∈ T.genLines := by
+    rcases line_trichotomy (T := T) lam with ⟨c, hc⟩ | ⟨c, hc⟩ | hg
+    · exact absurd hc (C.ne_side_of_inc_ptG hA c)
+    · exfalso
+      obtain ⟨w, hw, _⟩ := C.vL_cover c lam hc
+      have hl : lam = C.lnV c w := hw
+      rw [hl] at hA hB
+      have h1 := (C.inc_ptG_lnV i 0 c w).mp hA
+      have h2 := (C.inc_ptG_lnV i' X c w).mp hB
+      apply hX c
+      linear_combination h1 - h2
+    · exact hg
+  obtain ⟨j, y, hl⟩ := C.exists_lnH hgen
+  rw [hl] at hA hB hlam
+  refine ⟨(j, y), ⟨?_, ?_⟩, ?_⟩
+  · have := (C.inc_ptG_lnH i 0 j y).mp hA
+    simpa using this
+  · exact (C.inc_ptG_lnH i' X j y).mp hB
+  · rintro ⟨j', t'⟩ ⟨h1, h2⟩
+    have hA' : pl.inc (C.ptG i 0) (C.lnH j' t') := (C.inc_ptG_lnH i 0 j' t').mpr (by simpa using h1)
+    have hB' : pl.inc (C.ptG i' X) (C.lnH j' t') := (C.inc_ptG_lnH i' X j' t').mpr h2
+    have := C.lnH_inj (hlam _ ⟨hA', hB'⟩)
+    exact Prod.ext this.1 this.2
+
+/-- (V), exclusion of `δ_k`. -/
+theorem ident_V_ne {i i' : Fin 17} (hii : i ≠ i') (k : Fin 3) (j : Fin 17) (y y' : ZMod 17)
+    (hy : y ∈ C.f i j) (hy' : y' ∈ C.f i' j) : y - y' ≠ C.u k i - C.u k i' := by
+  intro h
+  set δ := C.u k i - C.u k i' with hδ
+  have hAB : C.ptG i 0 ≠ C.ptG i' δ := fun h' => hii (C.ptG_inj h').1
+  have hAH : pl.inc (C.ptG i 0) (C.lnH j y) := (C.inc_ptG_lnH i 0 j y).mpr (by simpa using hy)
+  have hBH : pl.inc (C.ptG i' δ) (C.lnH j y) := (C.inc_ptG_lnH i' δ j y).mpr (by
+    have : y - δ = y' := by linear_combination h
+    rw [this]; exact hy')
+  have hAV : pl.inc (C.ptG i 0) (C.lnV k (C.u k i)) := (C.inc_ptG_lnV i 0 k _).mpr (by simp)
+  have hBV : pl.inc (C.ptG i' δ) (C.lnV k (C.u k i)) := (C.inc_ptG_lnV i' δ k _).mpr (by
+    rw [hδ]; ring)
+  obtain ⟨lam, _, hlam⟩ := pl.line_through _ _ hAB
+  exact C.lnH_ne_lnV j y k _ ((hlam _ ⟨hAH, hBH⟩).trans (hlam _ ⟨hAV, hBV⟩).symm)
+
+/-- (VI), the three differences `s^k_{j'} - s^k_j` are distinct. -/
+theorem ident_VI_distinct {j j' : Fin 17} (hjj : j ≠ j') {k k' : Fin 3} (hkk : k ≠ k')
+    (h : C.s k j' - C.s k j = C.s k' j' - C.s k' j) : False := by
+  set y := C.s k j' - C.s k j with hy
+  have hne : C.lnH j 0 ≠ C.lnH j' y := fun h' => hjj (C.lnH_inj h').1
+  have a1 : pl.inc (C.ptS k (-C.s k j)) (C.lnH j 0) := (C.inc_ptS_lnH k _ j 0).mpr (by ring)
+  have b1 : pl.inc (C.ptS k (-C.s k j)) (C.lnH j' y) := (C.inc_ptS_lnH k _ j' y).mpr (by
+    rw [hy]; ring)
+  have a2 : pl.inc (C.ptS k' (-C.s k' j)) (C.lnH j 0) := (C.inc_ptS_lnH k' _ j 0).mpr (by ring)
+  have b2 : pl.inc (C.ptS k' (-C.s k' j)) (C.lnH j' y) := (C.inc_ptS_lnH k' _ j' y).mpr (by
+    linear_combination hy + h)
+  obtain ⟨Z, _, hZ⟩ := pl.point_on _ _ hne
+  exact C.ptS_ne_ptS hkk _ _ ((hZ _ ⟨a1, b1⟩).trans (hZ _ ⟨a2, b2⟩).symm)
+
+/-- (VI), existence and uniqueness for `y ∉ {s^k_{j'} - s^k_j}`. -/
+theorem ident_VI {j j' : Fin 17} (hjj : j ≠ j') (y : ZMod 17)
+    (hy : ∀ k, y ≠ C.s k j' - C.s k j) :
+    ∃! it : Fin 17 × ZMod 17, it.2 ∈ C.f it.1 j ∧ it.2 + y ∈ C.f it.1 j' := by
+  have hne : C.lnH j 0 ≠ C.lnH j' y := fun h' => hjj (C.lnH_inj h').1
+  obtain ⟨Z, ⟨hZA, hZB⟩, hZ⟩ := pl.point_on _ _ hne
+  have hgen : Z ∈ T.genPts := by
+    rcases point_trichotomy (T := T) Z with ⟨a, ha⟩ | ⟨c, hc⟩ | hg
+    · exact absurd (ha ▸ hZA) (C.not_inc_vtx_lnH a j 0)
+    · exfalso
+      obtain ⟨x, hx⟩ := C.exists_ptS hc
+      rw [hx] at hZA hZB
+      have h1 := (C.inc_ptS_lnH c x j 0).mp hZA
+      have h2 := (C.inc_ptS_lnH c x j' y).mp hZB
+      apply hy c
+      linear_combination h2 - h1
+    · exact hg
+  obtain ⟨i, X, hX⟩ := C.exists_ptG hgen
+  rw [hX] at hZA hZB hZ
+  refine ⟨(i, -X), ⟨?_, ?_⟩, ?_⟩
+  · have := (C.inc_ptG_lnH i X j 0).mp hZA
+    simpa using this
+  · have := (C.inc_ptG_lnH i X j' y).mp hZB
+    have e : -X + y = y - X := by ring
+    rw [e]; exact this
+  · rintro ⟨i', t'⟩ ⟨h1, h2⟩
+    have hA' : pl.inc (C.ptG i' (-t')) (C.lnH j 0) := (C.inc_ptG_lnH i' (-t') j 0).mpr (by
+      simpa using h1)
+    have hB' : pl.inc (C.ptG i' (-t')) (C.lnH j' y) := (C.inc_ptG_lnH i' (-t') j' y).mpr (by
+      have e : y - -t' = t' + y := by ring
+      rw [e]; exact h2)
+    have := C.ptG_inj (hZ _ ⟨hA', hB'⟩)
+    have e1 : i' = i := this.1
+    have e2 : -t' = X := this.2
+    exact Prod.ext e1 (by linear_combination -e2)
+
+/-- (VI), exclusion of `s^k_{j'} - s^k_j`. -/
+theorem ident_VI_ne {j j' : Fin 17} (hjj : j ≠ j') (k : Fin 3) (i : Fin 17) (t t' : ZMod 17)
+    (ht : t ∈ C.f i j) (ht' : t' ∈ C.f i j') : t' - t ≠ C.s k j' - C.s k j := by
+  intro h
+  set y := t' - t with hy
+  have hne : C.lnH j 0 ≠ C.lnH j' y := fun h' => hjj (C.lnH_inj h').1
+  have a1 : pl.inc (C.ptG i (-t)) (C.lnH j 0) := (C.inc_ptG_lnH i _ j 0).mpr (by simpa using ht)
+  have b1 : pl.inc (C.ptG i (-t)) (C.lnH j' y) := (C.inc_ptG_lnH i _ j' y).mpr (by
+    have e : y - -t = t' := by rw [hy]; ring
+    rw [e]; exact ht')
+  have a2 : pl.inc (C.ptS k (-C.s k j)) (C.lnH j 0) := (C.inc_ptS_lnH k _ j 0).mpr (by ring)
+  have b2 : pl.inc (C.ptS k (-C.s k j)) (C.lnH j' y) := (C.inc_ptS_lnH k _ j' y).mpr (by
+    linear_combination h)
+  obtain ⟨Z, _, hZ⟩ := pl.point_on _ _ hne
+  exact C.ptG_ne_ptS i _ k _ ((hZ _ ⟨a1, b1⟩).trans (hZ _ ⟨a2, b2⟩).symm)
+
+/-- (VI) for `j = j'`: for `y ≠ 0` exactly one `(i, t)` has `t, t + y ∈ f_ij`. -/
+theorem ident_VI_same (j : Fin 17) (y : ZMod 17) (hy : y ≠ 0) :
+    ∃! it : Fin 17 × ZMod 17, it.2 ∈ C.f it.1 j ∧ it.2 + y ∈ C.f it.1 j := by
+  have hne : C.lnH j 0 ≠ C.lnH j y := fun h' => hy (C.lnH_inj h').2.symm
+  obtain ⟨Z, ⟨hZA, hZB⟩, hZ⟩ := pl.point_on _ _ hne
+  have hgen : Z ∈ T.genPts := by
+    rcases point_trichotomy (T := T) Z with ⟨a, ha⟩ | ⟨c, hc⟩ | hg
+    · exact absurd (ha ▸ hZA) (C.not_inc_vtx_lnH a j 0)
+    · exfalso
+      obtain ⟨x, hx⟩ := C.exists_ptS hc
+      rw [hx] at hZA hZB
+      have h1 := (C.inc_ptS_lnH c x j 0).mp hZA
+      have h2 := (C.inc_ptS_lnH c x j y).mp hZB
+      apply hy
+      linear_combination h2 - h1
+    · exact hg
+  obtain ⟨i, X, hX⟩ := C.exists_ptG hgen
+  rw [hX] at hZA hZB hZ
+  refine ⟨(i, -X), ⟨?_, ?_⟩, ?_⟩
+  · have := (C.inc_ptG_lnH i X j 0).mp hZA
+    simpa using this
+  · have := (C.inc_ptG_lnH i X j y).mp hZB
+    have e : -X + y = y - X := by ring
+    rw [e]; exact this
+  · rintro ⟨i', t'⟩ ⟨h1, h2⟩
+    have hA' : pl.inc (C.ptG i' (-t')) (C.lnH j 0) := (C.inc_ptG_lnH i' (-t') j 0).mpr (by
+      simpa using h1)
+    have hB' : pl.inc (C.ptG i' (-t')) (C.lnH j y) := (C.inc_ptG_lnH i' (-t') j y).mpr (by
+      have e : y - -t' = t' + y := by ring
+      rw [e]; exact h2)
+    have := C.ptG_inj (hZ _ ⟨hA', hB'⟩)
+    have e1 : i' = i := this.1
+    have e2 : -t' = X := this.2
+    exact Prod.ext e1 (by linear_combination -e2)
+
 end Coords
 
 end Plane18
