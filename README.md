@@ -18,12 +18,14 @@ Status: all files compile, **no `sorry`**, axioms `propext`, `Classical.choice`,
 | Coordinates, identities (I)-(VI) | `Coords`, `Identities` | `ident_I` ... `ident_VI_same`, proved from the plane axioms |
 | Normal form | `Gauge` | `exists_normal_coords` |
 | Rows, compatibility, reduction | `Reduction`, `ReductionProof` | `isRow_rowFun`, `compat_rows`, `bucket`, and **`no_collineation_of_search`**: if the search statement `Star theta` holds for all normalised orthomorphisms (`SearchHypothesis`), no collineation of order 17 exists |
+| Symmetry | `Symmetry` | relabelling of the vertices, translations, scalars (powers of sigma); **`no_collineation_of_search_reps`**: if `Star theta` holds for a set `R` of representatives of the `G`-classes of normalised orthomorphisms, no collineation of order 17 exists |
 
 ## What is not proved
 
-- The computer search itself (`SearchHypothesis`). The exhaustive search of the paper checked one
-  representative of each of the 58161 classes; passing from representatives to all normalised
-  orthomorphisms uses the symmetry proposition of the paper, which is not formalised here.
+- The computer search itself: that `Star theta` holds for the listed representatives, and that the
+  58161 representatives meet every `G`-class (`SearchOnReps`). Both are computer results of the
+  paper (class enumeration and exhaustive search). The reduction from planes to this finite problem,
+  including the symmetry proposition, is formalised (`no_collineation_of_search_reps`).
 - Whether the C++ programs implement exactly `Star` as defined in `Reduction.lean` is not
   checked by Lean (the independent re-implementations of the paper address this).
 - The existence of a plane of order 18 is of course untouched.

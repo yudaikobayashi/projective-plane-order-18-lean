@@ -394,4 +394,85 @@ theorem Realizable.scale {Γ : Finset (ZMod 17 × ZMod 17)} (h : Realizable pl �
 
 end scalar
 
+/-! ### The group `G` and the final statement -/
+
+/-- One step of the symmetry group `G` acting on nets (finite sets of pairs). -/
+inductive GStep : Finset (ZMod 17 × ZMod 17) → Finset (ZMod 17 × ZMod 17) → Prop
+  | trans (a b : ZMod 17) (A : Finset (ZMod 17 × ZMod 17)) :
+      GStep A (A.image fun p => (p.1 + a, p.2 + b))
+  | scale (c : ZMod 17) (hc : c ≠ 0) (A : Finset (ZMod 17 × ZMod 17)) :
+      GStep A (A.image fun p => (c * p.1, c * p.2))
+  | swap12 (A : Finset (ZMod 17 × ZMod 17)) : GStep A (A.image fun p => (p.2, p.1))
+  | swap01 (A : Finset (ZMod 17 × ZMod 17)) : GStep A (A.image fun p => (-p.1, p.2 - p.1))
+
+/-- Equivalence under `G`. -/
+def GEqv (A B : Finset (ZMod 17 × ZMod 17)) : Prop := Relation.ReflTransGen GStep A B
+
+/-- The graph of a function. -/
+noncomputable def graph (θ : ZMod 17 → ZMod 17) : Finset (ZMod 17 × ZMod 17) :=
+  univ.image fun α => (α, θ α)
+
+theorem Realizable.of_gstep {pl : ProjectivePlane P L 18} {A B : Finset (ZMod 17 × ZMod 17)}
+    (h : GStep A B) (hA : Realizable pl A) : Realizable pl B := by
+  cases h with
+  | trans a b A => exact hA.translate a b
+  | scale c hc A => exact hA.scale hc
+  | swap12 A => exact hA.swap12
+  | swap01 A => exact hA.swap01
+
+theorem Realizable.of_geqv {pl : ProjectivePlane P L 18} {A B : Finset (ZMod 17 × ZMod 17)}
+    (h : GEqv A B) (hA : Realizable pl A) : Realizable pl B := by
+  induction h with
+  | refl => exact hA
+  | tail _ hstep ih => exact Realizable.of_gstep hstep ih
+
+/-- The search statement on a set `R` of representatives of the `G`-classes of normalised
+orthomorphisms: `(⋆_θ)` holds for each representative, and every normalised orthomorphism is
+`G`-equivalent to a representative. -/
+def SearchOnReps (R : Set (ZMod 17 → ZMod 17)) : Prop :=
+  (∀ θ ∈ R, Orth0 θ → Star θ) ∧
+    (∀ θ, Orth0 θ → ∃ θ' ∈ R, Orth0 θ' ∧ GEqv (graph θ) (graph θ'))
+
+/-- **Conditional theorem with symmetry.** If `(⋆_θ)` holds for a set of class representatives, a
+projective plane of order 18 has no collineation of order 17. -/
+theorem no_collineation_of_search_reps (R : Set (ZMod 17 → ZMod 17)) (hR : SearchOnReps R)
+    (pl : ProjectivePlane P L 18) (σ : Collineation pl)
+    (hσP : σ.toP ^ 17 = 1) (hσL : σ.toL ^ 17 = 1) (hne : σ.toP ≠ 1) : False := by
+  obtain ⟨T⟩ := nonempty_tri pl σ hσP hσL hne
+  obtain ⟨C, hs0, hu0, h10, h20⟩ := Coords.exists_normal_coords (T := T) hσP hσL
+  have hn : C.Normal := ⟨hs0, hu0⟩
+  have horth := Coords.orth0_theta hn h10 h20
+  -- the net of `C` is the graph of `θ`
+  have hnet : netSet C = graph (Coords.theta hn) := by
+    ext ⟨x, y⟩
+    simp only [netSet, graph, Finset.mem_image, Finset.mem_univ, true_and]
+    constructor
+    · rintro ⟨j, hj⟩
+      refine ⟨C.s 1 j, ?_⟩
+      rw [Coords.theta_s1]
+      simpa using hj
+    · rintro ⟨α, hα⟩
+      obtain ⟨j, rfl⟩ := (Coords.bijective_s1 hn).2 α
+      refine ⟨j, ?_⟩
+      rw [Coords.theta_s1] at hα
+      simpa using hα
+  have hreal : Realizable pl (graph (Coords.theta hn)) := ⟨σ, hσP, hσL, hne, T, C, hn, hnet⟩
+  obtain ⟨θ', hθ'R, hθ'o, hGE⟩ := hR.2 _ horth
+  obtain ⟨σ', hσP', hσL', hne', T', C', hn', hnet'⟩ := Realizable.of_geqv hGE hreal
+  have htheta : Coords.theta hn' = θ' := by
+    funext α
+    have hmem : (α, θ' α) ∈ netSet C' := by
+      rw [hnet']
+      simp only [graph, Finset.mem_image, Finset.mem_univ, true_and]
+      exact ⟨α, rfl⟩
+    simp only [netSet, Finset.mem_image, Finset.mem_univ, true_and] at hmem
+    obtain ⟨j, hj⟩ := hmem
+    have hj1 : C'.s 1 j = α := (Prod.ext_iff.mp hj).1
+    have hj2 : C'.s 2 j = θ' α := (Prod.ext_iff.mp hj).2
+    rw [← hj1, Coords.theta_s1, hj1]
+    exact hj2
+  have hstar : Star (Coords.theta hn') := by
+    rw [htheta]; exact hR.1 θ' hθ'R hθ'o
+  exact C'.false_of_star hn' hstar
+
 end Plane18
