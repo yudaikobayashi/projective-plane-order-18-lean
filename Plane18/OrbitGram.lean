@@ -34,6 +34,66 @@ lemma Nw_formula (b : Fin r) (z : P) :
     simp [hℓ]
   · simp
 
+lemma Ik_gram (ℓ ℓ' : L) :
+    ∑ z : P, Ik pl K z ℓ * Ik pl K z ℓ' = (n : K) * (if ℓ = ℓ' then 1 else 0) + 1 := by
+  have h := pl.card_points_on ℓ ℓ'
+  have e : ∑ z : P, Ik pl K z ℓ * Ik pl K z ℓ'
+      = ((univ.filter fun x => pl.inc x ℓ ∧ pl.inc x ℓ').card : K) := by
+    rw [Finset.card_filter]; push_cast
+    refine Finset.sum_congr rfl fun z _ => ?_
+    unfold Ik
+    by_cases a : pl.inc z ℓ <;> by_cases b : pl.inc z ℓ' <;> simp [a, b]
+  rw [e, h]
+  by_cases hll : ℓ = ℓ' <;> simp [hll]
+
+/-- `Nᵀ N = n I + J` in the Hermitian form: `⟨N w, N w'⟩ = n ⟨w, w'⟩ + (∑ ρ w)(∑ w')`. -/
+lemma hermitian_N (ρ : K →+* K) (w w' : L → K) :
+    ∑ z : P, ρ (∑ ℓ : L, Ik pl K z ℓ * w ℓ) * (∑ ℓ' : L, Ik pl K z ℓ' * w' ℓ')
+      = (n : K) * ∑ ℓ : L, ρ (w ℓ) * w' ℓ + (∑ ℓ : L, ρ (w ℓ)) * (∑ ℓ' : L, w' ℓ') := by
+  have hρI : ∀ z ℓ, ρ (Ik pl K z ℓ) = Ik pl K z ℓ := by
+    intro z ℓ; unfold Ik; split_ifs <;> simp
+  simp only [map_sum, map_mul, hρI, Finset.sum_mul_sum]
+  rw [Finset.sum_comm]
+  have : ∀ ℓ : L, ∑ z : P, ∑ ℓ' : L, Ik pl K z ℓ * ρ (w ℓ) * (Ik pl K z ℓ' * w' ℓ')
+      = ∑ ℓ' : L, ρ (w ℓ) * w' ℓ' * ((n : K) * (if ℓ = ℓ' then 1 else 0) + 1) := by
+    intro ℓ
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun ℓ' _ => ?_
+    rw [← Ik_gram (ℓ := ℓ) (ℓ' := ℓ') (K := K) (pl := pl), Finset.mul_sum]
+    refine Finset.sum_congr rfl fun z _ => ?_
+    ring
+  simp only [this]
+  simp only [mul_add, mul_one, Finset.sum_add_distrib, Finset.mul_sum, Finset.sum_mul]
+  congr 1
+  · refine Finset.sum_congr rfl fun ℓ _ => ?_
+    rw [Finset.sum_eq_single ℓ]
+    · simp; ring
+    · intro ℓ' _ h; simp [Ne.symm h]
+    · simp
+
+/-- Expansion of the Hermitian form on combinations of orthogonal vectors. -/
+lemma hermitian_u (ρ : K →+* K) (u : Fin r → P → K) (F G : Fin r → K)
+    (hu : ∀ a a', ∑ z : P, ρ (u a z) * u a' z = if a = a' then (p : K) else 0) :
+    ∑ z : P, ρ (∑ a : Fin r, F a * u a z) * (∑ a : Fin r, G a * u a z)
+      = (∑ a : Fin r, ρ (F a) * G a) * p := by
+  simp only [map_sum, map_mul, Finset.sum_mul_sum]
+  rw [Finset.sum_comm]
+  have : ∀ a : Fin r, ∑ z : P, ∑ a' : Fin r, ρ (F a) * ρ (u a z) * (G a' * u a' z)
+      = ∑ a' : Fin r, ρ (F a) * G a' * (if a = a' then (p : K) else 0) := by
+    intro a
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun a' _ => ?_
+    rw [← hu a a', Finset.mul_sum]
+    refine Finset.sum_congr rfl fun z _ => ?_
+    ring
+  simp only [this]
+  rw [Finset.sum_mul]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  rw [Finset.sum_eq_single a]
+  · simp
+  · intro a' _ h; simp [Ne.symm h]
+  · simp
+
 section
 variable (hσP : σ.toP ^ p = 1) (hσL : σ.toL ^ p = 1) (hζ : ζ ^ p = 1)
 include hσP hσL hζ
@@ -83,6 +143,21 @@ lemma Nw_eq (hζsum : ∑ k : ZMod p, zpowK ζ k = 0) (b : Fin r) (z : P) :
     · intro a _ ha
       simp [ha]
     · simp
+
+/-- **The orbit matrix satisfies `Ā ᵀ A = n I`.** -/
+theorem orbMat_gram (hζsum : ∑ k : ZMod p, zpowK ζ k = 0) (ρ : K →+* K)
+    (hρ : ∀ k : ZMod p, ρ (zpowK ζ k) = zpowK ζ (-k)) (hp : (p : K) ≠ 0) (b b' : Fin r) :
+    ∑ a : Fin r, ρ (orbMat O ζ a b) * orbMat O ζ a b' = (n : K) * (if b = b' then 1 else 0) := by
+  have hL := hermitian_N (pl := pl) ρ (evec O.lns ζ b) (evec O.lns ζ b')
+  have hR := hermitian_u (p := p) ρ (fun a z => evec O.pts ζ a z)
+    (fun a => orbMat O ζ a b) (fun a => orbMat O ζ a b')
+    (fun a a' => inner_evec O.pts ζ hσP ρ hζ hρ a a')
+  simp only [← Nw_eq O ζ hσP hσL hζ hζsum] at hR
+  rw [hL, sum_evec O.lns ζ hσL hζsum b', inner_evec O.lns ζ hσL ρ hζ hρ b b', mul_zero,
+    add_zero] at hR
+  apply mul_right_cancel₀ hp
+  rw [← hR]
+  by_cases h : b = b' <;> simp [h]
 
 end
 
