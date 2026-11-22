@@ -45,8 +45,8 @@ After each finished piece: `#print axioms`, `grep -c sorry`, commit, add a line 
 - Bruck's subplane theorem (quoted fact Q2 of the paper) is not needed for `n = 18`, `p = 17`: a fixed
   line carries `2` or `19` fixed points (congruence mod 17), and a fixed quadrangle forces every fixed
   line to carry `19` fixed points, hence the identity (`no_fixed_quadrangle`).
-- The whole argument only uses `p` prime and `n = p + 1` apart from numerical facts
-  (`2` has order `8` mod `17`, `v_2(18) = 1`, `r = 19`); generalising the Lean files to other primes is
-  possible but not done.
+- Untested impression (not checked, the Lean files are specific to `p = 17`, `n = 18`): the argument seems to
+  use only that `p` is prime and `n = p + 1`, apart from numerical facts (`2` has order `8` mod `17`,
+  `v_2(18) = 1`, `r = 19`).
 - What remains outside Lean: the computer search (`Star theta` for the 58161 representatives, and the
   statement that they meet every `G`-class), and the match between `Reduction.lean` and the C++ code.

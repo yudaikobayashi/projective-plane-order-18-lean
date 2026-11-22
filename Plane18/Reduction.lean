@@ -56,9 +56,8 @@ def Star (θ : ZMod 17 → ZMod 17) : Prop :=
       IsRow θ g' u1' u2' → g' 1 = c → ¬ Compat g g' u1 u2 u1' u2'
 
 /-- The exhaustive computer search of the paper, as a hypothesis: `(⋆_θ)` holds for every
-normalised orthomorphism (the search checked one representative of each of the `58161` classes under
-the symmetry group; the passage from representatives to all normalised orthomorphisms uses the
-symmetry proposition, which is not formalised here). -/
+normalised orthomorphism. (The search checked one representative of each of the `58161` classes; the
+passage from representatives to all `θ` is `Symmetry.lean`, `no_collineation_of_search_reps`.) -/
 def SearchHypothesis : Prop := ∀ θ : ZMod 17 → ZMod 17, Orth0 θ → Star θ
 
 end Plane18

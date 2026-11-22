@@ -6,7 +6,7 @@ clause by clause (brute force, parametric in P). `pairs17.cpp` re-checks fast4's
 ## p = 7 (all 19 normalised orthomorphisms, exhaustive row enumeration 7^6)
 Compared with `fast4.cpp -DP=7`: row sets of every bucket (1,c) (133 files), number of rows,
 number of compatible pairs (edges), number of surviving rows, Star true/false.
-Result: identical in all 19 nets (2 rows / 12 edges / surv 2 for the nets that have a row family).
+Result: identical in all 19 nets (`Star` fails for 5 of them, holds for 14).
 
 ## p = 17 (theta = 2x, `fast4 pairdump`)
 268 row pairs (all 28 truly compatible pairs found by C++, plus 240 sampled incompatible ones from
