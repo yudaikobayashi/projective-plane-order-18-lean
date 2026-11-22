@@ -10,7 +10,7 @@ Result: identical in all 19 nets (`Star` fails for 5 of them, holds for 14).
 
 ## p = 17 (theta = 2x, `fast4 pairdump`)
 268 row pairs (all 28 truly compatible pairs found by C++, plus 240 sampled incompatible ones from
-the 747M pairs of buckets (1,0) x (1,1)). All 536 rows satisfy the literal IsRow with the same u1,u2;
+the 747M pairs of buckets (1,0) x (1,1)). All 532 distinct rows satisfy the literal IsRow with the same u1,u2;
 the literal Compat agrees with C++ compat on all 268 pairs.
 
 ## Not covered
@@ -18,4 +18,4 @@ the literal Compat agrees with C++ compat on all 268 pairs.
   only at p = 7 (p = 5 has no rows; p >= 11 is too large for brute force). At p = 17 it rests on the
   paper's independent re-implementations (code/verification/indep*.cpp, mine17b.cpp).
 - The class representatives and the covering of all G-classes are not touched.
-- Only theta = 2x was used at p = 17 (not a class representative).
+- Only one class was used at p = 17: theta = 2x, the representative of the class of size 3.
