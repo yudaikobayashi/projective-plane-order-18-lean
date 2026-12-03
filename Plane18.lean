@@ -18,3 +18,6 @@ import Plane18.ReductionProof
 import Plane18.Symmetry
 import Plane18.SmallWords.OddSet
 import Plane18.SmallWords.Ternary
+import Plane18.SmallWords.W30
+import Plane18.SmallWords.Mod4
+import Plane18.SmallWords.W24
