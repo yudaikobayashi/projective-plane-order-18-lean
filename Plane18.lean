@@ -16,3 +16,5 @@ import Plane18.Gauge
 import Plane18.Reduction
 import Plane18.ReductionProof
 import Plane18.Symmetry
+import Plane18.SmallWords.OddSet
+import Plane18.SmallWords.Ternary
