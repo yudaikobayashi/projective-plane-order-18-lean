@@ -22,3 +22,4 @@ import Plane18.SmallWords.W30
 import Plane18.SmallWords.Mod4
 import Plane18.SmallWords.W24
 import Plane18.SmallWords.O57
+import Plane18.SmallWords.O21
