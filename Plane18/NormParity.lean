@@ -144,15 +144,14 @@ lemma emultiplicity_nat (q : ℕ) [hq : Fact q.Prime] (hcop : q.Coprime p)
   rw [h0]
   simp
 
-theorem norm_parity_algebraic (q : ℕ) [hq : Fact q.Prime] (hcop : q.Coprime p)
+/-- The norm-parity statement for a single element: if `σ(x) x = n ^ r` in `𝓞 K`, then
+`r * v_q(n)` is even. -/
+theorem norm_parity_of_norm (q : ℕ) [hq : Fact q.Prime] (hcop : q.Coprime p)
     (hneg : (-1 : (ZMod p)ˣ) ∈ Subgroup.zpowers (ZMod.unitOfCoprime q hcop))
     (σ : Gal(K/ℚ)) (hσ : galEquivZMod p K σ = -1)
-    (r n : ℕ) (hn : n ≠ 0) (A : Matrix (Fin r) (Fin r) (𝓞 K))
-    (hA : (A.map (RingOfIntegers.mapRingHom (σ : K →+* K)))ᵀ * A
-      = (n : 𝓞 K) • (1 : Matrix (Fin r) (Fin r) (𝓞 K))) :
+    (r n : ℕ) (hn : n ≠ 0) (x : 𝓞 K) (hdet : σ • x * x = (n : 𝓞 K) ^ r) :
     Even (r * padicValNat q n) := by
   classical
-  have hdet := det_eq K σ r n A hA
   obtain ⟨P, hPmax, hPover⟩ := exists_prime_over K q
   have hstab := mem_stabilizer p K q hcop hneg σ hσ P
   have hPprime : P.IsPrime := hPmax.isPrime
@@ -160,9 +159,9 @@ theorem norm_parity_algebraic (q : ℕ) [hq : Fact q.Prime] (hcop : q.Coprime p)
   have hn0 : (n : 𝓞 K) ≠ 0 := by exact_mod_cast hn
   have hnr0 : (n : 𝓞 K) ^ r ≠ 0 := pow_ne_zero _ hn0
   -- multiplicities
-  have e1 := emultiplicity_smul K σ P hstab A.det
-  have e2 : emultiplicity P (Ideal.span {σ • A.det * A.det})
-      = emultiplicity P (Ideal.span {σ • A.det}) + emultiplicity P (Ideal.span {A.det}) := by
+  have e1 := emultiplicity_smul K σ P hstab x
+  have e2 : emultiplicity P (Ideal.span {σ • x * x})
+      = emultiplicity P (Ideal.span {σ • x}) + emultiplicity P (Ideal.span {x}) := by
     rw [← Ideal.span_singleton_mul_span_singleton, emultiplicity_mul hPp]
   have e3 : emultiplicity P (Ideal.span {(n : 𝓞 K) ^ r})
       = r * emultiplicity P (Ideal.span {(n : 𝓞 K)}) := by
@@ -170,7 +169,7 @@ theorem norm_parity_algebraic (q : ℕ) [hq : Fact q.Prime] (hcop : q.Coprime p)
   have e4 := emultiplicity_nat p K q hcop P n hn
   rw [hdet, e3, e4, e1] at e2
   -- `E + E = r * v_q(n)` with `E` finite
-  have hfin : emultiplicity P (Ideal.span {A.det}) ≠ ⊤ := by
+  have hfin : emultiplicity P (Ideal.span {x}) ≠ ⊤ := by
     intro htop
     rw [htop] at e2
     simp at e2
@@ -184,5 +183,14 @@ theorem norm_parity_algebraic (q : ℕ) [hq : Fact q.Prime] (hcop : q.Coprime p)
       push_cast; exact e2
     exact_mod_cast h
   exact ⟨m, this⟩
+
+theorem norm_parity_algebraic (q : ℕ) [hq : Fact q.Prime] (hcop : q.Coprime p)
+    (hneg : (-1 : (ZMod p)ˣ) ∈ Subgroup.zpowers (ZMod.unitOfCoprime q hcop))
+    (σ : Gal(K/ℚ)) (hσ : galEquivZMod p K σ = -1)
+    (r n : ℕ) (hn : n ≠ 0) (A : Matrix (Fin r) (Fin r) (𝓞 K))
+    (hA : (A.map (RingOfIntegers.mapRingHom (σ : K →+* K)))ᵀ * A
+      = (n : 𝓞 K) • (1 : Matrix (Fin r) (Fin r) (𝓞 K))) :
+    Even (r * padicValNat q n) := by
+  exact norm_parity_of_norm p K q hcop hneg σ hσ r n hn A.det (det_eq K σ r n A hA)
 
 end Plane18
