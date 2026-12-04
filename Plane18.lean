@@ -26,3 +26,4 @@ import Plane18.SmallWords.O21
 import Plane18.SmallWords.Elation
 import Plane18.SmallWords.Par9
 import Plane18.SmallWords.NoAb81
+import Plane18.SmallWords.Hadel
