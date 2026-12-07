@@ -50,3 +50,4 @@ After each finished piece: `#print axioms`, `grep -c sorry`, commit, add a line 
   `v_2(18) = 1`, `r = 19`).
 - What remains outside Lean: the computer search (`Star theta` for the 58161 representatives, and the
   statement that they meet every `G`-class), and the match between `Reduction.lean` and the C++ code.
+- 2026-12-07: Partial/Invariant.lean (paper Section 10): card_invariant_modEq (invariant set ≡ its fixed points mod p), card_mul_choose_le, entry_le_four (K_kj ≤ 4), no_invariant_subplane_19 (Prop nosub19, Bruck as hypothesis BruckProperty), odd_type_invariant_ge_35 (Prop odd7, Bruen as hypothesis BruenProperty). No sorry. Not done: Lemma R343 (group ring / characters).
