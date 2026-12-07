@@ -30,3 +30,4 @@ import Plane18.SmallWords.Hadel
 import Plane18.Partial.Invariant
 import Plane18.Partial.OrbitDecomp
 import Plane18.Partial.R343
+import Plane18.Partial.TDelta
