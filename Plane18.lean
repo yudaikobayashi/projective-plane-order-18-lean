@@ -28,3 +28,4 @@ import Plane18.SmallWords.Par9
 import Plane18.SmallWords.NoAb81
 import Plane18.SmallWords.Hadel
 import Plane18.Partial.Invariant
+import Plane18.Partial.OrbitDecomp
