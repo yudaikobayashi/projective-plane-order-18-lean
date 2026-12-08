@@ -678,6 +678,81 @@ lemma betaQ_nondeg (x : Tsp W ⧸ Yq W) (hx : ∀ y, betaQ W x y = 0) : x = 0 :=
   rw [orth_orth] at h2
   exact Submodule.mem_inf.mpr ⟨h2, h1⟩
 
+variable {W}
+
+lemma tau_T (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) :
+    ∀ t ∈ Tsp W, τ t ∈ Tsp W := by
+  intro t ht
+  obtain ⟨a, ha, c, hc, rfl⟩ := Submodule.mem_sup.mp ht
+  rw [map_add]
+  exact Submodule.add_mem_sup (hW a ha) (tau_orth hiso W hW c hc)
+
+lemma tau_Yq (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) :
+    Yq W ≤ (Yq W).comap (τ.restrict (tau_T hiso hW)) := by
+  intro y hy
+  obtain ⟨h1, h2⟩ := Submodule.mem_inf.mp hy
+  exact Submodule.mem_inf.mpr ⟨hW _ h1, tau_orth hiso W hW _ h2⟩
+
+/-- `τ` on `Q`. -/
+noncomputable def tauQ (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) :
+    (Tsp W ⧸ Yq W) →ₗ[ZMod 3] (Tsp W ⧸ Yq W) :=
+  (Yq W).mapQ (Yq W) (τ.restrict (tau_T hiso hW)) (tau_Yq hiso hW)
+
+lemma tauQ_mk (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) (t : Tsp W) :
+    tauQ hiso hW (Submodule.Quotient.mk t) =
+      Submodule.Quotient.mk (τ.restrict (tau_T hiso hW) t) := rfl
+
+lemma nuQ_pow_mk (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) (n : ℕ)
+    (t : Tsp W) :
+    ((tauQ hiso hW - 1) ^ n) (Submodule.Quotient.mk t) =
+      Submodule.Quotient.mk (((τ.restrict (tau_T hiso hW) - 1) ^ n) t) := by
+  induction n generalizing t with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ, mul_apply_eq_comp, LinearMap.sub_apply, one_apply_eq_self, tauQ_mk,
+      ← Submodule.Quotient.mk_sub, ih, pow_succ, mul_apply_eq_comp, LinearMap.sub_apply,
+      one_apply_eq_self]
+
+lemma nuQ_pow_eq_zero (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) {n : ℕ}
+    (h : (τ - 1) ^ n = 0) : (tauQ hiso hW - 1) ^ n = 0 := by
+  refine LinearMap.ext fun x => ?_
+  induction x using Submodule.Quotient.induction_on with
+  | _ t =>
+  rw [nuQ_pow_mk, restrict_pow_eq_zero (Tsp W) (tau_T hiso hW) h, LinearMap.zero_apply,
+    Submodule.Quotient.mk_zero, LinearMap.zero_apply]
+
+lemma tauQ_iso (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W)
+    (x y : Tsp W ⧸ Yq W) : betaQ W (tauQ hiso hW x) (tauQ hiso hW y) = betaQ W x y := by
+  induction x using Submodule.Quotient.induction_on
+  induction y using Submodule.Quotient.induction_on
+  rw [tauQ_mk, tauQ_mk, betaQ_mk, betaQ_mk, LinearMap.coe_restrict_apply,
+    LinearMap.coe_restrict_apply, hiso]
+
+/-- `c(Q) ≤ c(V)`. -/
+lemma finrank_ker_nuQ_le (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) :
+    finrank (ZMod 3) (LinearMap.ker (tauQ hiso hW - 1)) ≤
+      finrank (ZMod 3) (LinearMap.ker (τ - 1)) := by
+  set νT := τ.restrict (tau_T hiso hW) - 1 with hνT
+  have hrange : (LinearMap.range νT).map (Yq W).mkQ ≤ LinearMap.range (tauQ hiso hW - 1) := by
+    rintro _ ⟨_, ⟨t, rfl⟩, rfl⟩
+    refine ⟨Submodule.Quotient.mk t, ?_⟩
+    have := nuQ_pow_mk hiso hW 1 t
+    rw [pow_one, pow_one] at this
+    rw [this]
+    rfl
+  have a := finrank_map_add_finrank_inf_ker (Yq W).mkQ (LinearMap.range νT)
+  rw [Submodule.ker_mkQ] at a
+  have a' := Submodule.finrank_mono (inf_le_left : Yq W ⊓ LinearMap.range νT ≤ Yq W)
+  have a'' := Submodule.finrank_mono hrange
+  have b := LinearMap.finrank_range_add_finrank_ker (tauQ hiso hW - 1)
+  have c := Submodule.finrank_quotient_add_finrank (Yq W)
+  have d := LinearMap.finrank_range_add_finrank_ker νT
+  have e := finrank_ker_restrict (Tsp W) (tau_T hiso hW)
+  have e' := Submodule.finrank_mono
+    (inf_le_left : LinearMap.ker (τ - 1) ⊓ Tsp W ≤ LinearMap.ker (τ - 1))
+  rw [← hνT] at e
+  omega
+
 end Inst
 
 end Sym
