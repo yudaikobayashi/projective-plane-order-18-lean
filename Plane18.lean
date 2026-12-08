@@ -43,3 +43,4 @@ import Plane18.Partial.Order5.SymDual
 import Plane18.Partial.Order5.C15
 import Plane18.Partial.Order5.C15Elation
 import Plane18.Partial.Order5.Spec
+import Plane18.Groups.Sylow
