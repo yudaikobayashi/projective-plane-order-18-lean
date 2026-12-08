@@ -296,6 +296,59 @@ theorem odd_of_one_block_sub (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β
     rw [restrict_pow, hn]
     rfl
 
+/-- The vectors `ν^i x₀` (`i ≤ b`) have an anti-triangular Gram matrix: if `Σ cᵢ ν^i x₀` is
+orthogonal to all `ν^j x₀`, then `c = 0`. -/
+lemma cyc_indep (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    {x0 : M} (hg : β (((τ - 1) ^ b) x0) x0 ≠ 0) (c : Fin (b + 1) → ZMod 3)
+    (hc : ∀ j : Fin (b + 1),
+      ∑ i : Fin (b + 1), c i * β (((τ - 1) ^ (i : ℕ)) x0) (((τ - 1) ^ (j : ℕ)) x0) = 0) :
+    c = 0 := by
+  have key : ∀ n, ∀ i : Fin (b + 1), (i : ℕ) = n → c i = 0 := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | _ n ih =>
+      intro i hi
+      have h := hc ⟨b - i, by omega⟩
+      rw [Finset.sum_eq_single i] at h
+      · rw [pair_eq hiso ha (show (i : ℕ) + (b - i) = b by omega)] at h
+        rcases mul_eq_zero.mp h with h | h
+        · exact h
+        · exact absurd h (mul_ne_zero (pow_ne_zero _ (by decide)) hg)
+      · intro k _ hk
+        rcases lt_or_gt_of_ne (Fin.val_ne_of_ne hk) with hlt | hlt
+        · rw [ih k (by omega) k rfl, zero_mul]
+        · rw [pair_zero hiso ha (show b + 1 ≤ (k : ℕ) + (b - i) by omega), mul_zero]
+      · intro hi'; exact absurd (Finset.mem_univ i) hi'
+  funext i
+  exact key i i rfl
+
+/-- If `v ⟂ ν^i x₀` for all `i ≤ b` and `ν^(b+1) = 0`, then `τ v ⟂ ν^i x₀` for all `i`. -/
+lemma cyc_orth_tau (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    (x0 v : M) (hv : ∀ i : ℕ, i ≤ b → β (((τ - 1) ^ i) x0) v = 0) (i : ℕ) :
+    β (((τ - 1) ^ i) x0) (τ v) = 0 := by
+  have hz : ∀ i : ℕ, b + 1 ≤ i → ((τ - 1) ^ i) x0 = 0 := by
+    intro i hi
+    obtain ⟨c, rfl⟩ := Nat.exists_eq_add_of_le hi
+    rw [add_comm, pow_add, ha, mul_zero, LinearMap.zero_apply]
+  have hv' : ∀ i : ℕ, β (((τ - 1) ^ i) x0) v = 0 := by
+    intro i
+    rcases le_or_gt i b with h | h
+    · exact hv i h
+    · rw [hz i h, map_zero, LinearMap.zero_apply]
+  have main : ∀ m i : ℕ, b + 1 ≤ i + m → β (((τ - 1) ^ i) x0) (τ v) = 0 := by
+    intro m
+    induction m with
+    | zero => intro i hi; rw [hz i (by omega), map_zero, LinearMap.zero_apply]
+    | succ m ih =>
+      intro i hi
+      have h1 := ih (i + 1) (by omega)
+      have h2 : τ v = (τ - 1) v + v := by rw [nu_apply]; abel
+      have h3 := adj hiso (((τ - 1) ^ i) x0) v
+      rw [← mul_apply_eq_comp, ← pow_succ', h1] at h3
+      rw [h2, map_add, hv', add_zero]
+      linear_combination h3
+  exact main (b + 1) i (by omega)
+
 end OneBlock
 
 end Sym
