@@ -3,13 +3,22 @@ import Plane18.Partial.Order5.CoisGen
 /-!
 # Order-5 collineations: Theorem `o5sym`
 
-Paper `plane18-collineation-groups/paper/main.tex`, Theorem `o5sym`.
+Paper `plane18-collineation-groups/paper/main.tex`, Theorem `o5sym` (section "The form BᵀB
+modulo 3").
 
-## Nilpotent endomorphisms
-
-For `ν : M → M` let `d i = dim (ker ν ⊓ range ν^i)`; then `dim range ν^i = dim range ν^(i+1) + d i`,
-`d` is antitone, and if `ν^n = 0` then `dim M = ∑_{i<n} d i ≤ n · dim ker ν`. (`d i` is the number
-of Jordan blocks of length `> i`; no Jordan theory is used.)
+* Nilpotent counting (no Jordan theory): `d i = dim (ker ν ⊓ range ν^i)` is antitone,
+  `dim M = ∑_{i<n} d i` if `ν^n = 0`; hence `dim M ≤ n · dim ker ν` (`finrank_le_of_pow`).
+* Unipotent isometries over `𝔽₃` (`β` symmetric non-degenerate, `τ` isometry, `ν = τ - 1`):
+  `top_even` (one block of maximal length `b + 1` ⇒ `b` even), `odd_of_one_block`,
+  `not_two_blocks` (odd dimension ⇒ not exactly two Jordan blocks).
+* `P_eq_bot_of_nine` / `P_eq_bot_of_one`: `Q = N ⊕ P` orthogonal and `τ`-invariant,
+  `c(N) + c(P) ≤ c(Q)`, so `P = 0`.
+* `Q = Y^⊥ / Y` (`Y^⊥ = W + W^⊥`) with the induced form, `τ`, `N = W/Y`, `P = W^⊥/Y`;
+  `c(Q) ≤ c(V)`; `cois_of_nine`, `cois_of_one`.
+* `τ v = v ∘ σ` for a permutation `σ` of the rows: `σ^9 = 1 ⇒ ν^9 = 0` (char 3),
+  `dim ker ν ≤` number of `σ`-orbits.
+* `o5sym_nine`, `o5sym_one`, `o5sym_nine_ne_13`, `o5sym_one_ne_13` (Theorem `o5sym`).
+* `exists_basis_P`, `o5cois_exists`: the basis `p` of `P` taken as data in `Cois.o5cois` exists.
 -/
 
 open Finset Module
