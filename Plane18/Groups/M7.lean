@@ -256,6 +256,128 @@ theorem no21 (pl : ProjectivePlane P L 18)
     obtain ⟨k, rfl⟩ := mem_zpowers_iff.mp hh
     exact (((Commute.refl x).pow_pow 3 7).zpow_right k).eq.symm
 
+/-- A non-trivial solvable group has a non-trivial abelian normal subgroup (the last non-trivial
+term of the derived series). -/
+theorem exists_abelian_normal (G : Type*) [Group G] [Group.IsSolvable G] [Nontrivial G] :
+    ∃ D : Subgroup G, D.Normal ∧ D ≠ ⊥ ∧ ∀ a ∈ D, ∀ b ∈ D, a * b = b * a := by
+  have hex : ∃ n, Subgroup.derivedSeries G n = ⊥ := (Group.isSolvable_def G).mp inferInstance
+  let n0 := Nat.find hex
+  have hn0 : Subgroup.derivedSeries G n0 = ⊥ := Nat.find_spec hex
+  have hpos : n0 ≠ 0 := by
+    intro h
+    have := hn0
+    rw [h, Subgroup.derivedSeries_zero] at this
+    exact top_ne_bot this
+  obtain ⟨m, hm⟩ : ∃ m, n0 = m + 1 := Nat.exists_eq_succ_of_ne_zero hpos
+  refine ⟨Subgroup.derivedSeries G m, Subgroup.derivedSeries_normal G m, Nat.find_min hex (by omega), ?_⟩
+  intro a ha b hb
+  have h := commutator_mem_commutator ha hb
+  rw [← Subgroup.derivedSeries_succ, ← hm, hn0, Subgroup.mem_bot] at h
+  exact commutatorElement_eq_one_iff_mul_comm.mp h
+
+/-- In a group of order `3^a · 7` without elements of order `21`, a subgroup commuting with an
+element of order `7` has order dividing `7`. -/
+theorem card_dvd_seven {a : ℕ} (hG : Nat.card G = 3 ^ a * 7) (hno : ∀ x : G, orderOf x ≠ 21)
+    (τ : G) (hτ : orderOf τ = 7) (C : Subgroup G) (hC : ∀ c ∈ C, c * τ = τ * c) :
+    Nat.card C ∣ 7 := by
+  have : Fact (Nat.Prime 3) := ⟨by norm_num⟩
+  have h3 : ¬ 3 ∣ Nat.card C := by
+    intro h
+    obtain ⟨c, hc⟩ := exists_prime_orderOf_dvd_card' (G := C) 3 h
+    rw [← Subgroup.orderOf_coe] at hc
+    have hcomm : Commute (c : G) τ := hC c c.2
+    have := hcomm.orderOf_mul_eq_mul_orderOf_of_coprime (by rw [hc, hτ]; norm_num)
+    rw [hc, hτ] at this
+    exact hno _ this
+  have hcop : Nat.Coprime (Nat.card C) (3 ^ a) :=
+    Nat.Coprime.pow_right a ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr h3).symm
+  have hd := Subgroup.card_subgroup_dvd_card C
+  rw [hG] at hd
+  exact hcop.dvd_of_dvd_mul_left hd
+
+/-- **Proposition `m7`.**  A solvable collineation group of order `3^a · 7`, `a ≥ 1`, has order
+`21` and is non-abelian (so `G ≅ C₇ ⋊ C₃`).  Solvability (Feit–Thompson, or Burnside's `p^a q^b`)
+is a hypothesis. -/
+theorem m7 (pl : ProjectivePlane P L 18)
+    (hinc : ∀ (g : G) (x : P) (ℓ : L), pl.inc (g • x) (g • ℓ) ↔ pl.inc x ℓ)
+    (h3 : ∀ g : G, orderOf g = 3 → (fixPts g : Finset P).card ≤ 20)
+    (h7 : ∀ g : G, orderOf g = 7 → ∀ x : P, g • x ≠ x) [Group.IsSolvable G]
+    {a : ℕ} (hG : Nat.card G = 3 ^ a * 7) (ha : 1 ≤ a) :
+    Nat.card G = 21 ∧ ∃ x y : G, x * y ≠ y * x := by
+  have : Fact (Nat.Prime 3) := ⟨by norm_num⟩
+  have : Fact (Nat.Prime 7) := ⟨by norm_num⟩
+  have hno := no21 pl hinc h3 h7
+  have : Nontrivial G := by
+    rw [← Finite.one_lt_card_iff_nontrivial, hG]
+    have : 1 ≤ 3 ^ a := Nat.one_le_pow _ _ (by norm_num)
+    omega
+  obtain ⟨D, hDn, hDne, hDab⟩ := exists_abelian_normal G
+  by_cases h7D : 7 ∣ Nat.card D
+  · obtain ⟨t, ht⟩ := exists_prime_orderOf_dvd_card' (G := D) 7 h7D
+    rw [← Subgroup.orderOf_coe] at ht
+    set τ : G := (t : G) with hτ_def
+    -- `D = ⟨τ⟩`, normal of order `7`
+    have hDc : Nat.card D = 7 := by
+      have hd := card_dvd_seven hG hno τ ht D (fun c hc => hDab c hc τ t.2)
+      exact (Nat.dvd_prime (by norm_num)).mp hd |>.resolve_left (by
+        intro h1; have := Nat.le_of_dvd (by omega) h7D; omega)
+    have hZ : zpowers τ = D := by
+      apply Subgroup.eq_of_le_of_card_ge
+      · rw [zpowers_le]; exact t.2
+      · rw [hDc, Nat.card_zpowers, ht]
+    -- the centralizer of `D` has order `7`
+    have hCc : Nat.card (centralizer (D : Set G)) = 7 := by
+      have hd := card_dvd_seven hG hno τ ht (centralizer (D : Set G)) (fun c hc =>
+        ((mem_centralizer_iff.mp hc) τ t.2).symm)
+      have hle : D ≤ centralizer (D : Set G) := fun d hd =>
+        mem_centralizer_iff.mpr (fun e he => hDab e he d hd)
+      have := Subgroup.card_dvd_of_le hle
+      rw [hDc] at this
+      exact Nat.dvd_antisymm hd this
+    -- `|G : C(D)|` divides `|Aut D| = 6`
+    have key := card_dvd_of_injective _ (QuotientGroup.kerLift_injective D.normalizerMonoidHom)
+    rw [normalizerMonoidHom_ker, ← index, ← relIndex, normalizer_eq_top, relIndex_top_right] at key
+    have : IsCyclic D := isCyclic_of_prime_card hDc
+    rw [IsCyclic.card_mulAut, hDc] at key
+    have hidx := (centralizer (D : Set G)).card_mul_index
+    rw [hCc, hG] at hidx
+    have hi : (centralizer (D : Set G)).index = 3 ^ a := by
+      exact Nat.eq_of_mul_eq_mul_right (by norm_num : 0 < 7) (by rw [mul_comm]; exact hidx)
+    rw [hi] at key
+    have ha1 : a = 1 := by
+      by_contra hne
+      have : 3 ^ 2 ∣ 3 ^ a := pow_dvd_pow 3 (by omega)
+      have := dvd_trans this key
+      norm_num [Nat.totient_prime] at this
+    subst ha1
+    refine ⟨by rw [hG]; norm_num, ?_⟩
+    -- non-abelian: an element of order `3` does not commute with `τ`
+    obtain ⟨s, hs⟩ := exists_prime_orderOf_dvd_card' (G := G) 3 (by rw [hG]; norm_num)
+    refine ⟨s, τ, fun hst => hno (s * τ) ?_⟩
+    rw [Commute.orderOf_mul_eq_mul_orderOf_of_coprime hst (by rw [hs, ht]; norm_num), hs, ht]
+  · -- `D` is a non-trivial normal `3`-subgroup, normalized by an element of order `7`
+    have hcop : Nat.Coprime (Nat.card D) 7 :=
+      ((Nat.Prime.coprime_iff_not_dvd (by norm_num)).mpr h7D).symm
+    have hd := Subgroup.card_subgroup_dvd_card D
+    rw [hG] at hd
+    have hd3 : Nat.card D ∣ 3 ^ a := hcop.dvd_of_dvd_mul_right hd
+    obtain ⟨k, -, hk⟩ := (Nat.dvd_prime_pow (by norm_num)).mp hd3
+    obtain ⟨τ, hτ⟩ := exists_prime_orderOf_dvd_card' (G := G) 7 (by rw [hG]; exact dvd_mul_left 7 _)
+    exact (tau3 pl hinc h3 h7 τ hτ D (IsPGroup.of_card hk) hDne (by
+      rw [normalizer_eq_top]; exact mem_top τ)).elim
+
+/-- **Proposition `m7`, last statement.**  If `|G| = 3^a · 7` (Theorem `thm:order` with
+Proposition `o49`), then `|G| = 7`, or `|G| = 21` and `G` is non-abelian. -/
+theorem m7_aut (pl : ProjectivePlane P L 18)
+    (hinc : ∀ (g : G) (x : P) (ℓ : L), pl.inc (g • x) (g • ℓ) ↔ pl.inc x ℓ)
+    (h3 : ∀ g : G, orderOf g = 3 → (fixPts g : Finset P).card ≤ 20)
+    (h7 : ∀ g : G, orderOf g = 7 → ∀ x : P, g • x ≠ x) [Group.IsSolvable G]
+    {a : ℕ} (hG : Nat.card G = 3 ^ a * 7) :
+    Nat.card G = 7 ∨ (Nat.card G = 21 ∧ ∃ x y : G, x * y ≠ y * x) := by
+  rcases Nat.eq_zero_or_pos a with rfl | ha
+  · left; rw [hG]; norm_num
+  · exact Or.inr (m7 pl hinc h3 h7 hG ha)
+
 end Groups
 
 end Plane18
