@@ -350,6 +350,27 @@ theorem c15Em3 {L0 : Type*} [Fintype L0] (c : I → J → ZMod 3 → ℕ)
   rw [m3_eq] at h1
   omega
 
+/-- The blocks of `Bᵀ`: `cᵀ_{ji}(s) = c_{ij}(-s)`. -/
+def cT (c : I → J → ZMod 3 → ℕ) : J → I → ZMod 3 → ℕ := fun j i s => c i j (-s)
+
+lemma Bblk_cT (c : I → J → ZMod 3 → ℕ) : Bblk (cT c) = fun e x => Bblk c x e := by
+  funext e x
+  simp only [Bblk, cT, neg_sub]
+
+lemma Bbar_cT (c : I → J → ZMod 3 → ℕ) : Bbar (cT c) = fun j i => Bbar c i j := by
+  funext j i
+  exact Equiv.sum_comp (Equiv.neg (ZMod 3)) (c i j)
+
+/-- Lemma `c15Em3`, dual statement: with the dual (F2) for words `g` on the rows and the
+diagonal value `(BBᵀ)_{xx} = 10`, `rank_{𝔽₃}(B̄B̄ᵀ|_{1^⊥}) ≤ 4`. -/
+theorem c15Em3_dual {P0 : Type*} [Fintype P0] (c : I → J → ZMod 3 → ℕ)
+    (g : I × ZMod 3 → P0 → Fin 3) (hP : Fintype.card P0 = 13)
+    (hF2 : ∀ x x', x ≠ x' → agree g x x' + ∑ e, Bblk c x e * Bblk c x' e = 5)
+    (hdiag : ∀ x, ∑ e, Bblk c x e * Bblk c x e = 10) :
+    formRank (form (fun j i => Bbar c i j)) ≤ 4 := by
+  have h := c15Em3 (cT c) g hP (by rw [Bblk_cT]; exact hF2) (by rw [Bblk_cT]; exact hdiag)
+  rwa [Bbar_cT] at h
+
 end Blocks
 
 end C15
