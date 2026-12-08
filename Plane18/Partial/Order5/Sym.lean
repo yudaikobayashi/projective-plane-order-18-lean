@@ -1048,6 +1048,88 @@ theorem o5sym_one_ne_13 (f : E → L0 → Fin 3) (B : X → E → ℕ) (hL : Fin
 
 end Main
 
+/-! ## A basis of `P = W^⊥ / Y` exists (discharges the data `p` of `Cois.o5cois`) -/
+
+section BasisP
+
+open Cois Mod3
+
+/-- For `Y ≤ U`, a family in `U` that is a basis of `U` modulo `Y`. -/
+theorem exists_basis_mod {K V : Type*} [Field K] [AddCommGroup V] [Module K V]
+    [FiniteDimensional K V] (U Y : Submodule K V) (hYU : Y ≤ U) :
+    ∃ (s : ℕ) (z : Fin s → V), (∀ i, z i ∈ U) ∧
+      Submodule.span K (Set.range z) ⊔ Y = U ∧
+      ∀ c : Fin s → K, (∑ i, c i • z i) ∈ Y → c = 0 := by
+  let Yc : Submodule K U := Y.comap U.subtype
+  let b := Module.finBasis K (U ⧸ Yc)
+  choose w hw using fun i => Submodule.Quotient.mk_surjective Yc (b i)
+  have hmk : ∀ c : Fin (finrank K (U ⧸ Yc)) → K,
+      Yc.mkQ (∑ i, c i • w i) = ∑ i, c i • b i := by
+    intro c
+    simp [map_sum, hw]
+  refine ⟨_, fun i => (w i : V), fun i => (w i).property, ?_, ?_⟩
+  · apply le_antisymm
+    · refine sup_le ?_ hYU
+      rw [Submodule.span_le]
+      rintro _ ⟨i, rfl⟩
+      exact (w i).property
+    · intro u hu
+      let c := b.repr (Submodule.Quotient.mk ⟨u, hu⟩)
+      have h1 : Submodule.Quotient.mk (p := Yc) ⟨u, hu⟩ =
+          Submodule.Quotient.mk (∑ i, c i • w i) := by
+        have := hmk c
+        rw [Submodule.mkQ_apply] at this
+        rw [this]; exact (b.sum_repr _).symm
+      rw [Submodule.Quotient.eq] at h1
+      have h2 : u - ∑ i, c i • (w i : V) ∈ Y := by
+        have := h1
+        simp only [Yc, Submodule.mem_comap, Submodule.subtype_apply, Submodule.coe_sub,
+          Submodule.coe_sum, Submodule.coe_smul] at this
+        exact this
+      have h3 : ∑ i, c i • (w i : V) ∈ Submodule.span K (Set.range fun i => (w i : V)) :=
+        Submodule.sum_mem _ fun i _ => Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
+      have : u = ∑ i, c i • (w i : V) + (u - ∑ i, c i • (w i : V)) := by abel
+      rw [this]
+      exact Submodule.add_mem_sup h3 h2
+  · intro c hc
+    have h1 : (∑ i, c i • w i) ∈ Yc := by
+      simp only [Yc, Submodule.mem_comap, Submodule.subtype_apply, Submodule.coe_sum,
+        Submodule.coe_smul]
+      exact hc
+    rw [← Submodule.Quotient.mk_eq_zero, ← Submodule.mkQ_apply, hmk] at h1
+    exact funext fun i => (Fintype.linearIndependent_iff.mp b.linearIndependent) c h1 i
+
+variable {X : Type*} [Fintype X] [DecidableEq X]
+
+/-- A basis `p` of `P = W^⊥ / Y` in the form required by `Cois.hyperbolic_gen`. -/
+theorem exists_basis_P (W : Submodule (ZMod 3) (X → ZMod 3)) :
+    ∃ (s : ℕ) (p : Fin s → X → ZMod 3), (∀ i, p i ∈ dot3.orthogonal W) ∧
+      Submodule.span (ZMod 3) (Set.range p) ⊔ (W ⊓ dot3.orthogonal W) = dot3.orthogonal W ∧
+      ∀ c : Fin s → ZMod 3, (∑ i, c i • p i) ∈ W → c = 0 := by
+  obtain ⟨s, p, hp, hspan, hind⟩ := exists_basis_mod (dot3.orthogonal W) (W ⊓ dot3.orthogonal W)
+    inf_le_right
+  refine ⟨s, p, hp, hspan, fun c hc => hind c (Submodule.mem_inf.mpr ⟨hc, ?_⟩)⟩
+  exact Submodule.sum_mem _ fun i _ => Submodule.smul_mem _ _ (hp i)
+
+variable {E L0 : Type*} [Fintype E] [DecidableEq E] [Fintype L0]
+
+/-- Lemma `o5cois` without the data `p`: there is a basis `p` of `P` with
+`|X| = r + dim P + 2k` and `disc G|_{1^⊥} = (-1)^k disc P`. -/
+theorem o5cois_exists (f : E → L0 → Fin 3) (B : X → E → ℕ) (hL : Fintype.card L0 = 13)
+    (hF2 : ∀ e e', e ≠ e' → agree f e e' + ∑ x, B x e * B x e' = 5)
+    (hdiag : ∀ e, ∑ x, B x e * B x e = 10) {m : ℕ} (x : Fin m → Mod3.onePerp E)
+    (hspan : Submodule.span (ZMod 3) (Set.range x) ⊔ LinearMap.ker (Mod3.form B) = ⊤)
+    (hind : ∀ c : Fin m → ZMod 3, (∑ i, c i • x i) ∈ LinearMap.ker (Mod3.form B) → c = 0) :
+    ∃ (s : ℕ) (p : Fin s → X → ZMod 3), (∀ i, p i ∈ dot3.orthogonal (Wsp B)) ∧
+      Fintype.card X = m + s + 2 * finrank (ZMod 3) ↥(Wsp B ⊓ dot3.orthogonal (Wsp B)) ∧
+      (Mod3.gram (Mod3.form B) x).det =
+        (-1) ^ finrank (ZMod 3) ↥(Wsp B ⊓ dot3.orthogonal (Wsp B)) *
+          (Mod3.gram dot3 p).det := by
+  obtain ⟨s, p, hp, hspanp, hindp⟩ := exists_basis_P (Wsp B)
+  exact ⟨s, p, hp, o5cois f B hL hF2 hdiag x hspan hind p hp hspanp hindp⟩
+
+end BasisP
+
 end Sym
 end Order5
 end Plane18
