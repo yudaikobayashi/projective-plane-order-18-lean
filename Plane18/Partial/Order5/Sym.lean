@@ -259,6 +259,43 @@ theorem odd_of_one_block (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ
   rw [hdim]
   exact he.add_one
 
+/-- Restriction to a `τ`-invariant subspace `S`: `ν_S^n` is `ν^n` on `S`. -/
+lemma restrict_pow (S : Submodule (ZMod 3) M) (hS : ∀ x ∈ S, τ x ∈ S) (n : ℕ) (x : S) :
+    ((((τ.restrict hS - 1) ^ n) x : S) : M) = ((τ - 1) ^ n) (x : M) := by
+  induction n generalizing x with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ, mul_apply_eq_comp, ih, pow_succ, mul_apply_eq_comp, LinearMap.sub_apply,
+      one_apply_eq_self, Submodule.coe_sub, LinearMap.coe_restrict_apply, nu_apply]
+
+lemma finrank_ker_restrict_le (S : Submodule (ZMod 3) M) (hS : ∀ x ∈ S, τ x ∈ S) :
+    finrank (ZMod 3) (LinearMap.ker (τ.restrict hS - 1)) ≤
+      finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ S) := by
+  rw [← Submodule.finrank_map_subtype_eq]
+  apply Submodule.finrank_mono
+  rintro _ ⟨x, hx, rfl⟩
+  refine ⟨?_, x.property⟩
+  have h := restrict_pow S hS 1 x
+  rw [pow_one, pow_one, LinearMap.mem_ker.mp hx] at h
+  change (τ - 1) (x : M) = 0
+  rw [← h, Submodule.coe_zero]
+
+/-- `odd_of_one_block` for a `τ`-invariant subspace `S` on which `β` is non-degenerate. -/
+theorem odd_of_one_block_sub (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ x) (τ y) = β x y)
+    (hn : ∃ n, (τ - 1) ^ n = 0) (S : Submodule (ZMod 3) M) (hS : ∀ x ∈ S, τ x ∈ S)
+    (hndS : ∀ x ∈ S, (∀ y ∈ S, β x y = 0) → x = 0)
+    (hc : finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ S) ≤ 1) (h0 : 0 < finrank (ZMod 3) S) :
+    Odd (finrank (ZMod 3) S) := by
+  refine odd_of_one_block (β := β.compl₁₂ S.subtype S.subtype) (τ := τ.restrict hS)
+    (fun x y => hs x y) (fun x y => hiso x y) ?_ ?_
+    ((finrank_ker_restrict_le S hS).trans hc) h0
+  · intro x hx
+    exact Subtype.ext (hndS x x.property fun y hy => hx ⟨y, hy⟩)
+  · obtain ⟨n, hn⟩ := hn
+    refine ⟨n, LinearMap.ext fun x => Subtype.ext ?_⟩
+    rw [restrict_pow, hn]
+    rfl
+
 end OneBlock
 
 end Sym
