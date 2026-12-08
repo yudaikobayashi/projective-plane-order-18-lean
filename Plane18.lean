@@ -50,3 +50,4 @@ import Plane18.Groups.Hall
 import Plane18.Order3.FlagTab
 import Plane18.Order3.Cosets9
 import Plane18.Involution
+import Plane18.Order3.Counting
