@@ -373,6 +373,139 @@ theorem c15Em3_dual {P0 : Type*} [Fintype P0] (c : I → J → ZMod 3 → ℕ)
 
 end Blocks
 
+/-! ### Lemma `c15Eblk` -/
+
+section Eblk
+
+/-- Number of entries `2` of a block. -/
+def n2 (v : ZMod 3 → ℕ) : ℕ := (univ.filter fun s => v s = 2).card
+
+/-- Number of entries `1` of a block. -/
+def n1 (v : ZMod 3 → ℕ) : ℕ := (univ.filter fun s => v s = 1).card
+
+/-- Contribution of a block to `δ(ℰ, tℰ)`: `Σ_s v(s) v(s+1)`. -/
+def blockDelta (v : ZMod 3 → ℕ) : ℕ := ∑ s, v s * v (s + 1)
+
+lemma card_filter_zmod3 (P : ZMod 3 → Prop) [DecidablePred P] :
+    (univ.filter P).card = (if P 0 then 1 else 0) + (if P 1 then 1 else 0) + (if P 2 then 1 else 0) := by
+  rw [Finset.card_filter, sum_zmod3]
+
+/-- A block with entries in `{0,1,2}`: `n₂ + n₁ ≤ 3` and, as every two of the three positions are
+cyclically adjacent, `Σ_s v(s) v(s+1) = 4 C(n₂,2) + 2 n₂ n₁ + C(n₁,2)`. -/
+lemma block_facts (v : ZMod 3 → ℕ) (hv : ∀ s, v s ≤ 2) :
+    n2 v + n1 v ≤ 3 ∧
+      blockDelta v = 4 * (n2 v).choose 2 + 2 * (n2 v * n1 v) + (n1 v).choose 2 := by
+  simp only [n2, n1, blockDelta, card_filter_zmod3, sum_zmod3]
+  have h0 := hv 0
+  have h1 := hv 1
+  have h2 := hv 2
+  change _ ∧ v 0 * v 1 + v 1 * v 2 + v 2 * v 0 = _
+  generalize v 0 = a at *
+  generalize v 1 = b at *
+  generalize v 2 = c at *
+  interval_cases a <;> interval_cases b <;> interval_cases c <;> decide
+
+variable {I : Type*} [Fintype I]
+
+/-- `k(p, q)`: number of blocks with `p` entries `2` and `q` entries `1`. -/
+def kc (d : I → ZMod 3 → ℕ) (p q : ℕ) : ℕ :=
+  (univ.filter fun i => n2 (d i) = p ∧ n1 (d i) = q).card
+
+/-- `δ(ℰ, tℰ)` for a block column `d`: `Σ_i Σ_s d_i(s) d_i(s+1)`. -/
+def deltaT (d : I → ZMod 3 → ℕ) : ℕ := ∑ i, blockDelta (d i)
+
+lemma sum_fiber (d : I → ZMod 3 → ℕ) (hle : ∀ i s, d i s ≤ 2) (F : ℕ → ℕ → ℕ) :
+    ∑ i, F (n2 (d i)) (n1 (d i)) =
+      ∑ p ∈ range 4, ∑ q ∈ range 4, kc d p q * F p q := by
+  classical
+  rw [← Finset.sum_product (range 4) (range 4) (fun pq => kc d pq.1 pq.2 * F pq.1 pq.2)]
+  rw [← Finset.sum_fiberwise_of_maps_to (g := fun i => (n2 (d i), n1 (d i)))
+    (t := range 4 ×ˢ range 4)]
+  · refine Finset.sum_congr rfl fun pq _ => ?_
+    rw [Finset.sum_congr rfl (g := fun _ => F pq.1 pq.2), Finset.sum_const, smul_eq_mul, kc]
+    · congr 2
+    · intro i hi
+      obtain rfl := (Finset.mem_filter.mp hi).2
+      rfl
+  · intro i _
+    have := (block_facts (d i) (hle i)).1
+    simp only [Finset.mem_product, Finset.mem_range]
+    omega
+
+/-- The arithmetic of Lemma `c15Eblk`: `a_{pq}` blocks with `p` twos and `q` ones. -/
+lemma eblk_arith (a01 a02 a10 a11 a12 a20 a21 δ : ℕ)
+    (h2 : a10 + a11 + a12 + 2 * a20 + 2 * a21 = 2)
+    (h1 : a01 + 2 * a02 + a11 + 2 * a12 + a21 = 2)
+    (hδ : δ = a02 + 2 * a11 + 5 * a12 + 4 * a20 + 8 * a21) :
+    (δ = 0 ∨ δ = 1 ∨ δ = 2 ∨ δ = 4 ∨ δ = 5 ∨ δ = 8) ∧
+      (1 ≤ δ → δ ≤ 4 → (δ = 1 ∨ δ = 2 ∨ δ = 4) ∧ a21 = 0 ∧ a12 = 0 ∧
+        ((a20 = 1 ∧ a01 = 2 ∧ a10 = 0 ∧ a02 = 0 ∧ a11 = 0) ∨
+         (a11 = 2 ∧ a20 = 0 ∧ a02 = 0 ∧ a10 = 0 ∧ a01 = 0) ∨
+         (a11 = 1 ∧ a10 = 1 ∧ a01 = 1 ∧ a20 = 0 ∧ a02 = 0) ∨
+         (a02 = 1 ∧ a10 = 2 ∧ a20 = 0 ∧ a11 = 0 ∧ a01 = 0))) := by
+  subst hδ
+  have : a10 ≤ 2 := by omega
+  have : a11 ≤ 2 := by omega
+  have : a12 ≤ 1 := by omega
+  have : a20 ≤ 1 := by omega
+  have : a21 ≤ 1 := by omega
+  interval_cases a20 <;> interval_cases a21 <;> interval_cases a12 <;> interval_cases a11 <;>
+    interval_cases a10 <;> omega
+
+/-- The four distributions of `{2,2,1,1}` over the blocks in Lemma `c15Eblk`:
+`{2,2},{1},{1}`, `{2,1},{2,1}`, `{2,1},{2},{1}`, `{1,1},{2},{2}` (and no other non-zero block). -/
+def Dist (d : I → ZMod 3 → ℕ) : Prop :=
+  kc d 2 1 = 0 ∧ kc d 1 2 = 0 ∧ kc d 2 2 = 0 ∧
+  ((kc d 2 0 = 1 ∧ kc d 0 1 = 2 ∧ kc d 1 0 = 0 ∧ kc d 0 2 = 0 ∧ kc d 1 1 = 0) ∨
+   (kc d 1 1 = 2 ∧ kc d 2 0 = 0 ∧ kc d 0 2 = 0 ∧ kc d 1 0 = 0 ∧ kc d 0 1 = 0) ∨
+   (kc d 1 1 = 1 ∧ kc d 1 0 = 1 ∧ kc d 0 1 = 1 ∧ kc d 2 0 = 0 ∧ kc d 0 2 = 0) ∨
+   (kc d 0 2 = 1 ∧ kc d 1 0 = 2 ∧ kc d 2 0 = 0 ∧ kc d 1 1 = 0 ∧ kc d 0 1 = 0))
+
+/-- Lemma `c15Eblk`, combinatorial part, for one block column `d` (entries `≤ 2`, non-zero entries
+`2,2,1,1` as in (F3)). (i) `δ(ℰ, tℰ) ∈ {0,1,2,4,5,8}`. If `1 ≤ δ ≤ 4` (steps (ii), (iii) of the
+paper), then `δ ∈ {1,2,4}`, no block has three non-zero values, and the distribution is one of
+the four of `Dist`. -/
+theorem eblk_core (d : I → ZMod 3 → ℕ) (hle : ∀ i s, d i s ≤ 2)
+    (h2 : ∑ i, n2 (d i) = 2) (h1 : ∑ i, n1 (d i) = 2) :
+    (deltaT d = 0 ∨ deltaT d = 1 ∨ deltaT d = 2 ∨ deltaT d = 4 ∨ deltaT d = 5 ∨ deltaT d = 8) ∧
+      (1 ≤ deltaT d → deltaT d ≤ 4 →
+        (deltaT d = 1 ∨ deltaT d = 2 ∨ deltaT d = 4) ∧ (∀ i, n2 (d i) + n1 (d i) ≤ 2) ∧
+          Dist d) := by
+  have hδ := (Finset.sum_congr rfl fun i _ => (block_facts (d i) (hle i)).2 :
+      deltaT d = ∑ i, (fun p q => 4 * p.choose 2 + 2 * (p * q) + q.choose 2)
+        (n2 (d i)) (n1 (d i))).trans
+      (sum_fiber d hle (fun p q => 4 * p.choose 2 + 2 * (p * q) + q.choose 2))
+  have h2' := (sum_fiber d hle (fun p _ => p)).symm.trans h2
+  have h1' := (sum_fiber d hle (fun _ q => q)).symm.trans h1
+  have k22 : kc d 2 2 = 0 := by
+    rw [kc, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
+    intro i _ h
+    have := (block_facts (d i) (hle i)).1
+    omega
+  simp only [Finset.sum_range_succ, Finset.sum_range_zero] at hδ h2' h1'
+  norm_num at hδ h2' h1'
+  change deltaT d = _ at hδ
+  have z : kc d 0 3 = 0 ∧ kc d 1 3 = 0 ∧ kc d 2 3 = 0 ∧ kc d 3 0 = 0 ∧ kc d 3 1 = 0 ∧
+      kc d 3 2 = 0 ∧ kc d 3 3 = 0 := by omega
+  obtain ⟨z1, z2, z3, z4, z5, z6, z7⟩ := z
+  obtain ⟨hA, hB⟩ := eblk_arith (kc d 0 1) (kc d 0 2) (kc d 1 0) (kc d 1 1) (kc d 1 2) (kc d 2 0)
+    (kc d 2 1) (deltaT d) (by omega) (by omega) (by omega)
+  refine ⟨hA, fun hlo hhi => ?_⟩
+  obtain ⟨hd, h21, h12, hdist⟩ := hB hlo hhi
+  refine ⟨hd, fun i => ?_, ⟨h21, h12, k22, hdist⟩⟩
+  have hb := (block_facts (d i) (hle i)).1
+  have a2 : n2 (d i) ≤ 2 := h2 ▸ Finset.single_le_sum (f := fun i => n2 (d i)) (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
+  have a1 : n1 (d i) ≤ 2 := h1 ▸ Finset.single_le_sum (f := fun i => n1 (d i)) (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
+  by_contra hc
+  have hmem : ∀ p q, n2 (d i) = p → n1 (d i) = q → 1 ≤ kc d p q := fun p q hp hq =>
+    Finset.card_pos.mpr ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ i, hp, hq⟩⟩
+  have : (n2 (d i) = 2 ∧ n1 (d i) = 1) ∨ (n2 (d i) = 1 ∧ n1 (d i) = 2) := by omega
+  rcases this with ⟨hp, hq⟩ | ⟨hp, hq⟩
+  · have := hmem 2 1 hp hq; omega
+  · have := hmem 1 2 hp hq; omega
+
+end Eblk
+
 end C15
 
 /-! ### For the data of `W28.lean` -/
