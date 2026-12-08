@@ -38,3 +38,4 @@ import Plane18.Partial.Order5.Crit
 import Plane18.Partial.Order5.Sym
 import Plane18.Partial.Order5.Duality
 import Plane18.Partial.Order5.W28
+import Plane18.Partial.Order5.H4
