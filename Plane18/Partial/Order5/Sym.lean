@@ -80,6 +80,78 @@ theorem finrank_le_of_pow (ν : M →ₗ[K] M) {n : ℕ} (hn : ν ^ n = 0) :
 
 end Nil
 
+/-! ## Unipotent isometries
+
+`β` a symmetric bilinear form on `M` over `𝔽₃`, `τ` an isometry, `ν = τ - 1`. -/
+
+section Form
+
+variable {M : Type*} [AddCommGroup M] [Module (ZMod 3) M]
+  (β : LinearMap.BilinForm (ZMod 3) M) (τ : M →ₗ[ZMod 3] M)
+
+lemma nu_apply (x : M) : (τ - 1) x = τ x - x := by
+  rw [LinearMap.sub_apply, one_apply_eq_self]
+
+lemma comm_pow (j : ℕ) (v : M) : τ (((τ - 1) ^ j) v) = ((τ - 1) ^ j) (τ v) := by
+  have h : Commute τ ((τ - 1) ^ j) :=
+    ((Commute.refl τ).sub_right (Commute.one_right τ)).pow_right j
+  rw [← mul_apply_eq_comp, h.eq, mul_apply_eq_comp]
+
+variable {β τ}
+
+/-- `β(νx, τy) = -β(x, νy)`. -/
+lemma adj (hiso : ∀ x y, β (τ x) (τ y) = β x y) (x y : M) :
+    β ((τ - 1) x) (τ y) = -β x ((τ - 1) y) := by
+  rw [nu_apply, nu_apply, map_sub, LinearMap.sub_apply, map_sub, hiso]
+  ring
+
+/-- `β(ν^i u, ν^j v) = (-1)^j β(ν^(i+j) u, τ^j v)`. -/
+lemma move (hiso : ∀ x y, β (τ x) (τ y) = β x y) (j : ℕ) :
+    ∀ (i : ℕ) (u v : M), β (((τ - 1) ^ i) u) (((τ - 1) ^ j) v) =
+      (-1) ^ j * β (((τ - 1) ^ (i + j)) u) ((τ ^ j) v) := by
+  induction j with
+  | zero => intro i u v; simp
+  | succ j ih =>
+    intro i u v
+    have h1 : β (((τ - 1) ^ i) u) (((τ - 1) ^ (j + 1)) v) =
+        -β (((τ - 1) ^ (i + 1)) u) (((τ - 1) ^ j) (τ v)) := by
+      rw [pow_succ' (τ - 1) j, mul_apply_eq_comp, pow_succ' (τ - 1) i, mul_apply_eq_comp,
+        ← comm_pow, adj hiso, neg_neg]
+    rw [h1, ih, pow_succ τ j, mul_apply_eq_comp, show i + 1 + j = i + (j + 1) by ring,
+      pow_succ]
+    ring
+
+/-- If `ν^(b+1) = 0`, then `β(ν^b u, τ w) = β(ν^b u, w)`. -/
+lemma top_tau (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    (u w : M) : β (((τ - 1) ^ b) u) (τ w) = β (((τ - 1) ^ b) u) w := by
+  have h := move hiso 1 b u w
+  rw [pow_one, pow_one, ha, LinearMap.zero_apply, map_zero, LinearMap.zero_apply, mul_zero,
+    nu_apply, map_sub, sub_eq_zero] at h
+  exact h
+
+lemma top_tau_pow (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    (u w : M) (j : ℕ) : β (((τ - 1) ^ b) u) ((τ ^ j) w) = β (((τ - 1) ^ b) u) w := by
+  induction j with
+  | zero => simp
+  | succ j ih => rw [pow_succ', mul_apply_eq_comp, top_tau hiso ha, ih]
+
+/-- Pairing of `ν^i u` and `ν^j v` with `i + j = b`, `ν^(b+1) = 0`. -/
+lemma pair_eq (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    {i j : ℕ} (hij : i + j = b) (u v : M) :
+    β (((τ - 1) ^ i) u) (((τ - 1) ^ j) v) = (-1) ^ j * β (((τ - 1) ^ b) u) v := by
+  rw [move hiso j i u v, hij, top_tau_pow hiso ha]
+
+/-- Pairing of `ν^i u` and `ν^j v` with `i + j > b`, `ν^(b+1) = 0`. -/
+lemma pair_zero (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    {i j : ℕ} (hij : b + 1 ≤ i + j) (u v : M) :
+    β (((τ - 1) ^ i) u) (((τ - 1) ^ j) v) = 0 := by
+  rw [move hiso j i u v]
+  obtain ⟨c, hc⟩ := Nat.exists_eq_add_of_le hij
+  rw [hc, add_comm, pow_add, ha, mul_zero, LinearMap.zero_apply, map_zero, LinearMap.zero_apply,
+    mul_zero]
+
+end Form
+
 end Sym
 end Order5
 end Plane18
