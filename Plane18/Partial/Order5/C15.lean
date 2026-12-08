@@ -161,6 +161,197 @@ theorem three_mul_formRank_s_le [FiniteDimensional (ZMod 3) V]
 
 end Unipotent
 
+/-! ### Circulant blocks -/
+
+section Blocks
+
+variable {I J : Type*} [Fintype I] [DecidableEq I] [Fintype J] [DecidableEq J]
+
+/-- The matrix `B` with rows `(i, a)` (the orbit `tᵃ 𝒳ᵢ`) and columns `(j, b)` (the orbit
+`tᵇ ℰⱼ`): `B_{(i,a),(j,b)} = c_{ij}(b - a)`. -/
+def Bblk (c : I → J → ZMod 3 → ℕ) : I × ZMod 3 → J × ZMod 3 → ℕ :=
+  fun x e => c x.1 e.1 (e.2 - x.2)
+
+/-- `B̄_{ij} = Σ_b c_{ij}(b)`. -/
+def Bbar (c : I → J → ZMod 3 → ℕ) : I → J → ℕ := fun i j => ∑ b, c i j b
+
+lemma sum_zmod3 {R : Type*} [AddCommMonoid R] (g : ZMod 3 → R) : ∑ b, g b = g 0 + g 1 + g 2 :=
+  Fin.sum_univ_three g
+
+/-- The shift `(j, b) ↦ (j, b + 1)` on the columns. -/
+def shift (J : Type*) : Equiv.Perm (J × ZMod 3) :=
+  Equiv.prodCongr (Equiv.refl J) (Equiv.addRight 1)
+
+lemma shift_apply (e : J × ZMod 3) : shift J e = (e.1, e.2 + 1) := rfl
+
+lemma onePerp_shift (x : J × ZMod 3 → ZMod 3) (hx : x ∈ onePerp (J × ZMod 3)) :
+    Sym.tauP (shift J) x ∈ onePerp (J × ZMod 3) := by
+  change ∑ e, x (shift J e) = 0
+  rw [Equiv.sum_comp (shift J) x]
+  exact hx
+
+/-- `τ = Q_t` on `1^⊥ ⊆ 𝔽₃^{J × ℤ₃}`: `(τ z)(j, b) = z(j, b + 1)`. -/
+noncomputable def tau : Module.End (ZMod 3) (onePerp (J × ZMod 3)) :=
+  (Sym.tauP (shift J)).restrict onePerp_shift
+
+lemma tau_apply (z : onePerp (J × ZMod 3)) (e : J × ZMod 3) :
+    (tau z : J × ZMod 3 → ZMod 3) e = (z : J × ZMod 3 → ZMod 3) (e.1, e.2 + 1) := rfl
+
+lemma tau_cube : (tau : Module.End (ZMod 3) (onePerp (J × ZMod 3))) ^ 3 = 1 := by
+  refine LinearMap.ext fun z => Subtype.ext (funext fun e => ?_)
+  simp only [pow_succ, pow_zero, one_mul, mul_apply_eq_comp, tau_apply]
+  change (z : J × ZMod 3 → ZMod 3) (e.1, e.2 + 1 + 1 + 1) = (z : J × ZMod 3 → ZMod 3) e
+  have : (e.1, e.2 + 1 + 1 + 1) = e := Prod.ext rfl (by
+    change e.2 + 1 + 1 + 1 = e.2
+    rw [add_assoc, add_assoc, show (1 + (1 + 1) : ZMod 3) = 0 from rfl, add_zero])
+  rw [this]
+
+/-- `BᵀB` is invariant under the shift of the columns. -/
+lemma gram_shift (c : I → J → ZMod 3 → ℕ) (e e' : J × ZMod 3) :
+    G (Bblk c) (shift J e) (shift J e') = G (Bblk c) e e' := by
+  simp only [G, Matrix.of_apply]
+  congr 1
+  rw [← Equiv.sum_comp (Equiv.prodCongr (Equiv.refl I) (Equiv.addRight (1 : ZMod 3)))]
+  refine Finset.sum_congr rfl fun ⟨i, a⟩ _ => ?_
+  simp only [Bblk, shift_apply, Equiv.prodCongr_apply, Equiv.coe_refl, Prod.map,
+    Equiv.coe_addRight, add_sub_add_right_eq_sub, id]
+
+lemma form_eq_sum {X E : Type*} [Fintype X] [Fintype E] [DecidableEq E] (B : X → E → ℕ)
+    (x y : onePerp E) :
+    form B x y = ∑ e, ∑ e', (x : E → ZMod 3) e * G B e e' * (y : E → ZMod 3) e' := by
+  rw [form_apply]
+  simp only [dotProduct, Matrix.mulVec, Finset.mul_sum, mul_assoc]
+
+/-- `τ` is an isometry of the form `BᵀB` on `1^⊥`. -/
+lemma tau_iso (c : I → J → ZMod 3 → ℕ) (x y : onePerp (J × ZMod 3)) :
+    form (Bblk c) (tau x) (tau y) = form (Bblk c) x y := by
+  rw [form_eq_sum, form_eq_sum]
+  set u : J × ZMod 3 → ZMod 3 := (x : J × ZMod 3 → ZMod 3)
+  set v : J × ZMod 3 → ZMod 3 := (y : J × ZMod 3 → ZMod 3)
+  change ∑ e, ∑ e', u (shift J e) * G (Bblk c) e e' * v (shift J e') = _
+  calc ∑ e, ∑ e', u (shift J e) * G (Bblk c) e e' * v (shift J e')
+      = ∑ e, ∑ e', u (shift J e) * G (Bblk c) (shift J e) (shift J e') * v (shift J e') :=
+        Finset.sum_congr rfl fun e _ => Finset.sum_congr rfl fun e' _ => by rw [gram_shift]
+    _ = ∑ e, ∑ e', u (shift J e) * G (Bblk c) (shift J e) e' * v e' :=
+        Finset.sum_congr rfl fun e _ =>
+          Equiv.sum_comp (shift J) (fun e' => u (shift J e) * G (Bblk c) (shift J e) e' * v e')
+    _ = ∑ e, ∑ e', u e * G (Bblk c) e e' * v e' :=
+        Equiv.sum_comp (shift J) (fun e => ∑ e', u e * G (Bblk c) e e' * v e')
+
+/-- `π`: the sums over the `t`-cycles, `1^⊥ ⊆ 𝔽₃^{J × ℤ₃} → 1^⊥ ⊆ 𝔽₃^J`. -/
+noncomputable def piSum : onePerp (J × ZMod 3) →ₗ[ZMod 3] onePerp J where
+  toFun x := ⟨fun j => ∑ b, (x : J × ZMod 3 → ZMod 3) (j, b), by
+    change ∑ j, ∑ b, (x : J × ZMod 3 → ZMod 3) (j, b) = 0
+    rw [← Fintype.sum_prod_type']
+    exact x.property⟩
+  map_add' x y := by
+    ext j
+    simp [Finset.sum_add_distrib]
+  map_smul' a x := by
+    ext j
+    simp [Finset.mul_sum]
+
+lemma piSum_apply (x : onePerp (J × ZMod 3)) (j : J) :
+    (piSum x : J → ZMod 3) j = ∑ b, (x : J × ZMod 3 → ZMod 3) (j, b) := rfl
+
+lemma piSum_surjective : Function.Surjective (piSum (J := J)) := by
+  intro w
+  refine ⟨⟨fun e => if e.2 = 0 then (w : J → ZMod 3) e.1 else 0, ?_⟩, ?_⟩
+  · change ∑ e : J × ZMod 3, (if e.2 = 0 then (w : J → ZMod 3) e.1 else 0) = 0
+    rw [Fintype.sum_prod_type]
+    simp only [Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+    exact w.property
+  · ext j
+    rw [piSum_apply]
+    simp
+
+/-- `ν² z = (1 + τ + τ²) z = λ(π z)`: constant on each cycle. -/
+lemma s_apply (z : onePerp (J × ZMod 3)) (e : J × ZMod 3) :
+    (((1 + tau + tau ^ 2 : Module.End (ZMod 3) (onePerp (J × ZMod 3))) z :
+      onePerp (J × ZMod 3)) : J × ZMod 3 → ZMod 3) e = (piSum z : J → ZMod 3) e.1 := by
+  rw [piSum_apply, ← Equiv.sum_comp (Equiv.addLeft e.2), sum_zmod3]
+  simp only [LinearMap.add_apply, one_apply_eq_self, pow_two, mul_apply_eq_comp,
+    Submodule.coe_add, Pi.add_apply, tau_apply, Equiv.coe_addLeft, add_zero]
+  rw [add_assoc e.2 1 1]
+  rfl
+
+/-- `Σ_{b'} (BᵀB)_{(j,b),(j',b')} = (B̄ᵀB̄)_{jj'}` (over `ℕ`). -/
+lemma sum_gram_nat (c : I → J → ZMod 3 → ℕ) (e : J × ZMod 3) (j' : J) :
+    ∑ b', ∑ x, Bblk c x e * Bblk c x (j', b') = ∑ i, Bbar c i e.1 * Bbar c i j' := by
+  rw [Finset.sum_comm, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  simp only [Bblk]
+  calc ∑ a, ∑ b', c i e.1 (e.2 - a) * c i j' (b' - a)
+      = ∑ a, c i e.1 (e.2 - a) * Bbar c i j' := by
+        refine Finset.sum_congr rfl fun a _ => ?_
+        rw [← Finset.mul_sum, Bbar]
+        congr 1
+        exact Equiv.sum_comp (Equiv.subRight a) (c i j')
+    _ = Bbar c i e.1 * Bbar c i j' := by
+        rw [← Finset.sum_mul, Bbar]
+        congr 1
+        exact Equiv.sum_comp (Equiv.subLeft e.2) (c i e.1)
+
+/-- Lemma `c15Em3`, the identity: `(x, ν² z)_{BᵀB} = π(x)ᵀ B̄ᵀB̄ π(z)`. -/
+theorem form_s_eq (c : I → J → ZMod 3 → ℕ) :
+    (form (Bblk c)).compl₂ (1 + tau + tau ^ 2) = (form (Bbar c)).compl₁₂ piSum piSum := by
+  ext x z
+  rw [LinearMap.compl₂_apply, LinearMap.compl₁₂_apply, form_eq_sum, form_eq_sum]
+  simp only [s_apply]
+  set u : J × ZMod 3 → ZMod 3 := (x : J × ZMod 3 → ZMod 3)
+  set w : J → ZMod 3 := (piSum z : J → ZMod 3)
+  have hG : ∀ e j', ∑ b', G (Bblk c) e (j', b') = G (Bbar c) e.1 j' := by
+    intro e j'
+    simp only [G, Matrix.of_apply]
+    rw [← Nat.cast_sum, sum_gram_nat]
+  calc ∑ e, ∑ e', u e * G (Bblk c) e e' * w e'.1
+      = ∑ e, ∑ j', u e * G (Bbar c) e.1 j' * w j' := by
+        refine Finset.sum_congr rfl fun e _ => ?_
+        rw [Fintype.sum_prod_type]
+        refine Finset.sum_congr rfl fun j' _ => ?_
+        rw [← hG, Finset.mul_sum, Finset.sum_mul]
+    _ = ∑ j, ∑ j', (piSum x : J → ZMod 3) j * G (Bbar c) j j' * w j' := by
+        rw [Fintype.sum_prod_type]
+        refine Finset.sum_congr rfl fun j _ => ?_
+        rw [Finset.sum_comm, piSum_apply]
+        refine Finset.sum_congr rfl fun j' _ => ?_
+        rw [Finset.sum_mul, Finset.sum_mul]
+
+/-- `m₃`: the rank of `(x, z) ↦ (Bx, ν²Bz)` on `1^⊥ ⊆ 𝔽₃^{J × ℤ₃}`, `ν = τ - 1`, `ν² = 1 + τ + τ²`.
+By `formRank_s_eq` it is `dim ν²(1^⊥ / rad)`, the number of Jordan blocks of length `3` of `ν` on
+`1^⊥ / rad ≅ N`. -/
+noncomputable def m3 (c : I → J → ZMod 3 → ℕ) : ℕ :=
+  formRank ((form (Bblk c)).compl₂ (1 + tau + tau ^ 2))
+
+/-- `m₃ = dim ν²(1^⊥ / rad)`. -/
+theorem m3_eq_finrank (c : I → J → ZMod 3 → ℕ) :
+    m3 c = finrank (ZMod 3) (LinearMap.range
+      (((LinearMap.ker (form (Bblk c))).mapQ _ tau
+        (ker_le_comap (tau_iso c) tau_cube) - 1) ^ 2)) :=
+  formRank_s_eq (tau_iso c) tau_cube
+
+/-- Lemma `c15Em3`: `m₃ = rank_{𝔽₃}(B̄ᵀB̄|_{1^⊥})`. -/
+theorem m3_eq (c : I → J → ZMod 3 → ℕ) : m3 c = formRank (form (Bbar c)) := by
+  rw [m3, form_s_eq, formRank_compl₁₂_of_surjective _ _ piSum_surjective]
+
+/-- `3 m₃ ≤ r`. -/
+theorem three_mul_m3_le (c : I → J → ZMod 3 → ℕ) : 3 * m3 c ≤ formRank (form (Bblk c)) :=
+  three_mul_formRank_s_le (tau_iso c) tau_cube
+
+/-- Lemma `c15Em3`, "in particular": with (F2) and the diagonal value (so `r ≤ 13` by
+Proposition `o5mod3`), `rank_{𝔽₃}(B̄ᵀB̄|_{1^⊥}) ≤ 4`. -/
+theorem c15Em3 {L0 : Type*} [Fintype L0] (c : I → J → ZMod 3 → ℕ)
+    (f : J × ZMod 3 → L0 → Fin 3) (hL : Fintype.card L0 = 13)
+    (hF2 : ∀ e e', e ≠ e' → agree f e e' + ∑ x, Bblk c x e * Bblk c x e' = 5)
+    (hdiag : ∀ e, ∑ x, Bblk c x e * Bblk c x e = 10) :
+    formRank (form (Bbar c)) ≤ 4 := by
+  have h1 := three_mul_m3_le c
+  have h2 := Mod3.formRank_le f (Bblk c) hL hF2 hdiag
+  rw [m3_eq] at h1
+  omega
+
+end Blocks
+
 end C15
 end Order5
 end Plane18
