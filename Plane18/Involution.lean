@@ -381,6 +381,178 @@ theorem false_of_homology (hn2 : n % 2 = 0) (σ : Collineation pl) (hσ : σ.toP
 
 end involution
 
+/-! ### The fixed quadrangle case (Baer) -/
+
+section baer
+
+variable {pl : ProjectivePlane P L n}
+
+/-- **Baer case.** If an involution `σ ≠ 1` fixes a quadrangle, every fixed line carries the same
+number `K` of fixed points; counting non-fixed points (each on exactly one fixed line) and pairs
+of fixed points gives `(n + 1 - K) ((K - 1)² - n) = 0`, so `n` is a square, impossible for
+`n ≡ 2 (mod 4)`. -/
+theorem false_of_fixed_quadrangle (hn4 : n % 4 = 2) (σ : Collineation pl)
+    (hσ2 : ∀ x, σ.toP (σ.toP x) = x) (hne : ∃ x, σ.toP x ≠ x)
+    {A B C D : P} (hA : σ.toP A = A) (hB : σ.toP B = B) (hC : σ.toP C = C) (hD : σ.toP D = D)
+    (hAB : A ≠ B) (hAC : A ≠ C) (hAD : A ≠ D) (hBC : B ≠ C) (hBD : B ≠ D) (hCD : C ≠ D)
+    (hABC : ¬ Collinear3 pl A B C) (hABD : ¬ Collinear3 pl A B D)
+    (hACD : ¬ Collinear3 pl A C D) (hBCD : ¬ Collinear3 pl B C D) : False := by
+  obtain ⟨ℓA, -⟩ := exists_line_through pl A
+  have : Nonempty L := ⟨ℓA⟩
+  -- `k ℓ = r X` for a fixed point `X` off a fixed line `ℓ`
+  have hkr : ∀ X ℓ, σ.toP X = X → σ.toL ℓ = ℓ → ¬ pl.inc X ℓ →
+      (σ.fixedPts.filter fun x => pl.inc x ℓ).card
+        = (σ.fixedLines.filter fun m => pl.inc X m).card :=
+    fun X ℓ hX hℓ h => σ.card_fixed_on_line_eq X hX ℓ hℓ h
+  have hside : ∀ {X Y U V : P}, σ.toP X = X → σ.toP Y = Y → σ.toP U = U → σ.toP V = V →
+      U ≠ V → ¬ Collinear3 pl X U V → ¬ Collinear3 pl Y U V →
+      (σ.fixedLines.filter fun m => pl.inc X m).card
+        = (σ.fixedLines.filter fun m => pl.inc Y m).card := by
+    intro X Y U V hX hY hU hV hUV hXUV hYUV
+    obtain ⟨m, ⟨hUm, hVm⟩, _⟩ := pl.line_through U V hUV
+    have hm := σ.fixed_line_of_fixed_points hU hV hUV hUm hVm
+    rw [← hkr X m hX hm (fun h => hXUV ⟨m, h, hUm, hVm⟩),
+      hkr Y m hY hm (fun h => hYUV ⟨m, h, hUm, hVm⟩)]
+  obtain ⟨K, hKdef⟩ : ∃ K, (σ.fixedLines.filter fun m => pl.inc A m).card = K := ⟨_, rfl⟩
+  have hrB := hside hB hA hC hD hCD hBCD hACD
+  have hrC := hside hC hA hB hD hBD (fun h => hBCD h.swap12) hABD
+  -- every fixed line carries `K` fixed points
+  have hK : ∀ ℓ, σ.toL ℓ = ℓ → (σ.fixedPts.filter fun x => pl.inc x ℓ).card = K := by
+    intro ℓ hℓ
+    by_cases hAℓ : pl.inc A ℓ
+    · by_cases hBℓ : pl.inc B ℓ
+      · by_cases hCℓ : pl.inc C ℓ
+        · exact absurd ⟨ℓ, hAℓ, hBℓ, hCℓ⟩ hABC
+        · rw [hkr C ℓ hC hℓ hCℓ, hrC, hKdef]
+      · rw [hkr B ℓ hB hℓ hBℓ, hrB, hKdef]
+    · rw [hkr A ℓ hA hℓ hAℓ, hKdef]
+  -- `K ≤ n + 1`
+  obtain ⟨mAB, ⟨hAm, hBm⟩, _⟩ := pl.line_through A B hAB
+  have hKle : K ≤ n + 1 := by
+    rw [← hK mAB (σ.fixed_line_of_fixed_points hA hB hAB hAm hBm), ← pl.card_on_line mAB]
+    exact Finset.card_le_card (fun x hx => by
+      simp only [mem_filter, mem_univ, true_and] at hx ⊢; exact hx.2)
+  -- each non-fixed point lies on exactly one fixed line
+  have hcnt1 : (univ.filter fun x => ¬ σ.toP x = x).card * 1
+      = σ.fixedLines.card * (n + 1 - K) := by
+    apply Finset.card_mul_eq_card_mul (fun x ℓ => pl.inc x ℓ)
+    · intro x hx
+      simp only [mem_filter, mem_univ, true_and] at hx
+      have hne' : x ≠ σ.toP x := fun h => hx h.symm
+      rw [Finset.card_eq_one]
+      refine ⟨join pl x (σ.toP x), ?_⟩
+      ext ℓ
+      simp only [Finset.bipartiteAbove, mem_filter, Collineation.fixedLines, mem_univ, true_and,
+        mem_singleton]
+      constructor
+      · rintro ⟨hℓ, hxℓ⟩
+        by_contra hneq
+        exact hx (σ.fixed_point_of_fixed_lines hℓ (join_fixed σ hσ2 hx) hneq hxℓ
+          (join_spec pl hne').1)
+      · rintro rfl
+        exact ⟨join_fixed σ hσ2 hx, (join_spec pl hne').1⟩
+    · intro ℓ hℓ
+      simp only [Collineation.fixedLines, mem_filter, mem_univ, true_and] at hℓ
+      have h1 := Finset.card_filter_add_card_filter_not (s := univ.filter fun x => pl.inc x ℓ)
+        (fun x => σ.toP x = x)
+      rw [pl.card_on_line] at h1
+      have e1 : ((univ.filter fun x => pl.inc x ℓ).filter fun x => σ.toP x = x)
+          = σ.fixedPts.filter fun x => pl.inc x ℓ := by
+        ext x; simp [Collineation.fixedPts, and_comm]
+      have e2 : (univ.filter fun x => ¬ σ.toP x = x).bipartiteBelow (fun x ℓ => pl.inc x ℓ) ℓ
+          = ((univ.filter fun x => pl.inc x ℓ).filter fun x => ¬ σ.toP x = x) := by
+        ext x; simp [Finset.bipartiteBelow, and_comm]
+      rw [e2]
+      rw [e1, hK ℓ hℓ] at h1
+      omega
+  -- each pair of distinct fixed points lies on exactly one fixed line
+  have hcnt2 : σ.fixedPts.offDiag.card * 1 = σ.fixedLines.card * (K * K - K) := by
+    apply Finset.card_mul_eq_card_mul (fun (p : P × P) ℓ => pl.inc p.1 ℓ ∧ pl.inc p.2 ℓ)
+    · rintro ⟨x, y⟩ hp
+      simp only [mem_offDiag, Collineation.fixedPts, mem_filter, mem_univ, true_and] at hp
+      rw [Finset.card_eq_one]
+      obtain ⟨m, ⟨hxm, hym⟩, huniq⟩ := pl.line_through x y hp.2.2
+      refine ⟨m, ?_⟩
+      ext ℓ
+      simp only [Finset.bipartiteAbove, mem_filter, Collineation.fixedLines, mem_univ, true_and,
+        mem_singleton]
+      constructor
+      · rintro ⟨_, h⟩; exact huniq ℓ h
+      · rintro rfl; exact ⟨σ.fixed_line_of_fixed_points hp.1 hp.2.1 hp.2.2 hxm hym, hxm, hym⟩
+    · intro ℓ hℓ
+      simp only [Collineation.fixedLines, mem_filter, mem_univ, true_and] at hℓ
+      have e : σ.fixedPts.offDiag.bipartiteBelow
+          (fun (p : P × P) ℓ => pl.inc p.1 ℓ ∧ pl.inc p.2 ℓ) ℓ
+          = (σ.fixedPts.filter fun x => pl.inc x ℓ).offDiag := by
+        ext ⟨x, y⟩
+        simp only [Finset.bipartiteBelow, mem_filter, mem_offDiag]
+        tauto
+      rw [e, Finset.offDiag_card, hK ℓ hℓ]
+  -- the numbers
+  have hcnt0 := Finset.card_filter_add_card_filter_not (s := (univ : Finset P))
+    (fun x => σ.toP x = x)
+  rw [card_univ, pl.card_points] at hcnt0
+  have hFdef : (univ.filter fun x => σ.toP x = x).card = σ.fixedPts.card := rfl
+  rw [hFdef] at hcnt0
+  have hFL := σ.card_fixedPts_eq_card_fixedLines (by omega)
+  rw [Finset.offDiag_card, ← hFL] at hcnt2
+  rw [← hFL] at hcnt1
+  have hF4 : 4 ≤ σ.fixedPts.card := by
+    have hsub : ({A, B, C, D} : Finset P) ⊆ σ.fixedPts := by
+      intro x hx
+      simp only [mem_insert, mem_singleton] at hx
+      simp only [Collineation.fixedPts, mem_filter, mem_univ, true_and]
+      rcases hx with rfl | rfl | rfl | rfl <;> assumption
+    have := Finset.card_le_card hsub
+    rw [Finset.card_insert_of_notMem (by simp [hAB, hAC, hAD]),
+      Finset.card_insert_of_notMem (by simp [hBC, hBD]),
+      Finset.card_pair hCD] at this
+    exact this
+  obtain ⟨F, hF⟩ : ∃ F, σ.fixedPts.card = F := ⟨_, rfl⟩
+  obtain ⟨N, hN⟩ : ∃ N, (univ.filter fun x => ¬ σ.toP x = x).card = N := ⟨_, rfl⟩
+  rw [hF] at hcnt0 hcnt1 hcnt2 hF4
+  rw [hN] at hcnt0 hcnt1
+  have hFF : F ≤ F * F := Nat.le_mul_of_pos_left F (by omega)
+  have hKK : K ≤ K * K := by rcases Nat.eq_zero_or_pos K with h | h <;> [simp [h]; exact Nat.le_mul_of_pos_left K h]
+  have z0 : (F : ℤ) + N = n ^ 2 + n + 1 := by exact_mod_cast hcnt0
+  have z1 : (N : ℤ) = F * ((n : ℤ) + 1 - K) := by
+    have := hcnt1; rw [mul_one] at this
+    rw [this]; push_cast [hKle]; ring
+  have z2 : (F : ℤ) * F - F = F * ((K : ℤ) * K - K) := by
+    have := hcnt2; rw [mul_one] at this
+    have h' : ((F * F - F : ℕ) : ℤ) = ((F * (K * K - K) : ℕ) : ℤ) := by rw [this]
+    push_cast [hFF, hKK] at h'
+    linarith
+  have hFK : (F : ℤ) = K * K - K + 1 := by
+    have hF0 : (F : ℤ) ≠ 0 := by exact_mod_cast (show F ≠ 0 by omega)
+    have : (F : ℤ) * (F - (K * K - K + 1)) = 0 := by linear_combination z2
+    rcases mul_eq_zero.mp this with h | h
+    · exact absurd h hF0
+    · linarith
+  have key : ((n : ℤ) + 1 - K) * (((K : ℤ) - 1) ^ 2 - n) = 0 := by
+    linear_combination z0 - z1 - ((n : ℤ) + 2 - K) * hFK
+  rcases mul_eq_zero.mp key with h | h
+  · -- `K = n + 1`: every point is fixed
+    have hN0 : N = 0 := by
+      have : (N : ℤ) = 0 := by rw [z1]; rw [h]; ring
+      exact_mod_cast this
+    obtain ⟨x, hx⟩ := hne
+    have : x ∈ univ.filter fun x => ¬ σ.toP x = x := by simp [hx]
+    have hempty : (univ.filter fun x => ¬ σ.toP x = x) = ∅ :=
+      Finset.card_eq_zero.mp (by rw [hN]; exact hN0)
+    rw [hempty] at this
+    simp at this
+  · -- `n` is a square
+    rcases Int.even_or_odd ((K : ℤ) - 1) with ⟨t, ht⟩ | ⟨t, ht⟩
+    · have h' : (n : ℤ) = 4 * (t * t) := by rw [ht] at h; linear_combination -h
+      generalize t * t = w at h'
+      omega
+    · have h' : (n : ℤ) = 4 * (t * t) + 4 * t + 1 := by rw [ht] at h; linear_combination -h
+      generalize t * t = w at h'
+      omega
+
+end baer
+
 end Involution
 
 end Plane18
