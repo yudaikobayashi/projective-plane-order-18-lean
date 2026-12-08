@@ -31,6 +31,7 @@ import Plane18.Partial.Invariant
 import Plane18.Partial.OrbitDecomp
 import Plane18.Partial.R343
 import Plane18.Partial.TDelta
+import Plane18.Partial.Order19.Perm19
 import Plane18.Partial.Order5.Mod3
 import Plane18.Partial.Order5.Cois
 import Plane18.Partial.Order5.CoisGen
