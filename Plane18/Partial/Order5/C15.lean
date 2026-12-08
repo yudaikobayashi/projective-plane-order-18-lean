@@ -374,5 +374,48 @@ theorem c15Em3_dual {P0 : Type*} [Fintype P0] (c : I → J → ZMod 3 → ℕ)
 end Blocks
 
 end C15
+
+/-! ### For the data of `W28.lean` -/
+
+namespace O5Data
+
+open C15 Mod3
+
+variable {P0 L0 E X : Type*} [Fintype P0] [Fintype L0] [Fintype E] [Fintype X]
+  [DecidableEq E] [DecidableEq X]
+  {I J : Type*} [Fintype I] [DecidableEq I] [Fintype J] [DecidableEq J]
+
+/-- Lemma `c15Em3` for `O5Data`: if the rows and columns of `B` are indexed by `I × ℤ₃` and
+`J × ℤ₃` (the `t`-cycles) with `B_{(i,a),(j,b)} = c_{ij}(b - a)`, then
+`rank_{𝔽₃}(B̄ᵀB̄|_{1^⊥}) ≤ 4` and `rank_{𝔽₃}(B̄B̄ᵀ|_{1^⊥}) ≤ 4`. -/
+theorem c15Em3 (D : O5Data P0 L0 E X) (hL : Fintype.card L0 = 13) (eX : X ≃ I × ZMod 3)
+    (eE : E ≃ J × ZMod 3) (c : I → J → ZMod 3 → ℕ)
+    (hB : ∀ x e, D.B x e = Bblk c (eX x) (eE e)) :
+    formRank (form (Bbar c)) ≤ 4 ∧ formRank (form (fun j i => Bbar c i j)) ≤ 4 := by
+  have hB' : ∀ y e, Bblk c y e = D.B (eX.symm y) (eE.symm e) := by
+    intro y e
+    rw [hB, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  constructor
+  · refine C15.c15Em3 c (fun e => D.f (eE.symm e)) hL (fun e e' h => ?_) (fun e => ?_)
+    · have h' : eE.symm e ≠ eE.symm e' := fun h'' => h (eE.symm.injective h'')
+      rw [← D.F2 _ _ h']
+      congr 1
+      simp only [hB']
+      exact Equiv.sum_comp eX.symm (fun x => D.B x (eE.symm e) * D.B x (eE.symm e'))
+    · rw [← D.diag (eE.symm e)]
+      simp only [hB']
+      exact Equiv.sum_comp eX.symm (fun x => D.B x (eE.symm e) * D.B x (eE.symm e))
+  · refine C15.c15Em3_dual c (fun x => D.g (eX.symm x)) D.card_P0 (fun x x' h => ?_) (fun x => ?_)
+    · have h' : eX.symm x ≠ eX.symm x' := fun h'' => h (eX.symm.injective h'')
+      rw [← D.F2_dual _ _ h']
+      congr 1
+      simp only [hB']
+      exact Equiv.sum_comp eE.symm (fun e => D.B (eX.symm x) e * D.B (eX.symm x') e)
+    · rw [← D.diag_row (eX.symm x)]
+      simp only [hB']
+      exact Equiv.sum_comp eE.symm (fun e => D.B (eX.symm x) e * D.B (eX.symm x) e)
+
+end O5Data
+
 end Order5
 end Plane18
