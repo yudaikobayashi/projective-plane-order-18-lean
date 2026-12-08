@@ -4,13 +4,24 @@ import Plane18.SmallWords.Hadel
 /-!
 # No collineation of order 2 when `n ≡ 2 (mod 4)`, `n > 2` (Hughes 1957)
 
-Notes: `plane11-work/code18/theory/o2inv/NOTES.md`, Step 3.
+Notes: `plane11-work/code18/theory/o2inv/NOTES.md`, Step 3.  Main results: `no_involution`
+(`n ≡ 2 (mod 4)`, `n > 2`, `σ.toP ^ 2 = 1 → σ.toP = 1`) and `no_involution_18`.
 
 * `false_of_elation`: an involutory elation (axis `A`, centre `C ∈ A`, the fixed points are
   exactly the points of `A`, every line through `C` is fixed) is impossible.  For three lines
   `m₁, m₂, m₃` through `C` other than `A`, a sign `s` with `s (σ x) = - s x` on the non-fixed
   points gives `±1` vectors `uᵢ(ℓ) = s (ℓ ∩ mᵢ)` on a transversal `T` of the `n²/2` pairs
-  `{ℓ, σ ℓ}` of lines not through `C`; they are pairwise orthogonal, so `4 ∣ n²/2`.
+  `{ℓ, σ ℓ}` of lines not through `C`; they are pairwise orthogonal, so `4 ∣ n²/2`
+  (`Hadel.four_dvd_card_of_three`).
+* `false_of_homology`: a fixed point off a pointwise fixed line (and no other fixed point)
+  contradicts the parity of the fixed points on a line through it (`n` even).
+* `false_of_fixed_quadrangle` (Baer): with a fixed quadrangle, all fixed lines carry the same
+  number `K` of fixed points (`card_fixed_on_line_eq` through the quadrangle); counting the
+  non-fixed points (each on exactly one fixed line) and the pairs of fixed points gives
+  `(n + 1 - K) ((K - 1)² - n) = 0`, so `σ = 1` or `n` is a square.  No subplane is constructed.
+* `no_involution`: without a fixed quadrangle the fixed points lie on a line `A` plus one point
+  (`exists_line_point`); every line has a fixed point, so `A` is pointwise fixed; then either
+  homology, or an elation whose centre is `A ∩ x σx` for any non-fixed `x`.
 -/
 
 open Finset
@@ -552,6 +563,108 @@ theorem false_of_fixed_quadrangle (hn4 : n % 4 = 2) (σ : Collineation pl)
       omega
 
 end baer
+
+/-! ### The theorem -/
+
+section main
+
+variable {pl : ProjectivePlane P L n}
+
+/-- **Hughes (1957).** A projective plane of order `n ≡ 2 (mod 4)`, `n > 2`, has no collineation
+of order `2`. -/
+theorem no_involution (hn4 : n % 4 = 2) (hn : 2 < n) (σ : Collineation pl)
+    (hσ : σ.toP ^ 2 = 1) : σ.toP = 1 := by
+  have hσ2 : ∀ x, σ.toP (σ.toP x) = x := fun x => by
+    have := congrArg (fun g : Equiv.Perm P => g x) hσ
+    simpa [pow_two, Equiv.Perm.mul_apply] using this
+  have hσL2 := toL_invol (by omega) σ hσ2
+  by_contra hne1
+  obtain ⟨x0, hx0⟩ : ∃ x, σ.toP x ≠ x := by
+    by_contra h
+    push Not at h
+    exact hne1 (Equiv.ext h)
+  have : Nonempty P := ⟨x0⟩
+  obtain ⟨ℓ0, hx0ℓ0⟩ := exists_line_through pl x0
+  have : Nonempty L := ⟨ℓ0⟩
+  have hfl := exists_fixed_on_line (by omega) σ hσ hσL2
+  by_cases hq : NoFixedQuad σ
+  · -- at least two fixed points
+    have hF2 : 2 ≤ σ.fixedPts.card := by
+      obtain ⟨x, hxℓ0, hx⟩ := hfl ℓ0
+      obtain ⟨y, hyℓ0, hyx, -⟩ := exists_point_on_ne pl (by omega) ℓ0 x x
+      obtain ⟨ℓ, hyℓ, hℓ0, -⟩ := exists_line_through_ne pl (by omega) y ℓ0 ℓ0
+      obtain ⟨z, hzℓ, hz⟩ := hfl ℓ
+      have hzx : z ≠ x := fun h =>
+        hℓ0 (line_eq_of_two_points pl (Ne.symm hyx) (h ▸ hzℓ) hyℓ hxℓ0 hyℓ0)
+      exact Finset.one_lt_card.mpr ⟨z, by simpa [Collineation.fixedPts] using hz, x,
+        by simpa [Collineation.fixedPts] using hx, hzx⟩
+    obtain ⟨A0, Q, hmQ⟩ := exists_line_point σ hq hF2
+    -- every point of `A0` is fixed
+    have hA0 : ∀ X, pl.inc X A0 → σ.toP X = X := by
+      intro X hX
+      by_cases hXQ : X = Q
+      · obtain ⟨ℓ, hXℓ, hℓA, -⟩ := exists_line_through_ne pl (by omega) X A0 A0
+        obtain ⟨y, hyℓ, hy⟩ := hfl ℓ
+        rcases hmQ y hy with h | h
+        · rwa [point_eq_of_two_lines pl hℓA hyℓ h hXℓ hX] at hy
+        · rw [hXQ, ← h]; exact hy
+      · obtain ⟨ℓ, hXℓ, hℓA, hℓQ⟩ := exists_line_through_ne pl (by omega) X A0 (join pl X Q)
+        obtain ⟨y, hyℓ, hy⟩ := hfl ℓ
+        rcases hmQ y hy with h | h
+        · rwa [point_eq_of_two_lines pl hℓA hyℓ h hXℓ hX] at hy
+        · exact absurd (eq_join pl hXQ hXℓ (h ▸ hyℓ)) hℓQ
+    by_cases hoff : ∃ x, σ.toP x = x ∧ ¬ pl.inc x A0
+    · -- homology
+      obtain ⟨x, hx, hxA⟩ := hoff
+      have hxQ : x = Q := (hmQ x hx).resolve_left hxA
+      subst hxQ
+      exact false_of_homology (by omega) σ hσ hx hxA hA0 hmQ
+    · -- elation: find the centre
+      push Not at hoff
+      have hfix : ∀ x, σ.toP x = x ↔ pl.inc x A0 := fun x => ⟨hoff x, hA0 x⟩
+      have hx0A : ¬ pl.inc x0 A0 := fun h => hx0 (hA0 x0 h)
+      have hc := join_fixed σ hσ2 hx0
+      have hx0c := (join_spec pl (fun h => hx0 h.symm)).1
+      have hcA : join pl x0 (σ.toP x0) ≠ A0 := fun h => hx0A (h ▸ hx0c)
+      have hC := meet_spec pl hcA
+      have hlines : ∀ ℓ, pl.inc (meet pl (join pl x0 (σ.toP x0)) A0) ℓ → σ.toL ℓ = ℓ := by
+        intro ℓ hCℓ
+        by_cases hℓA : ℓ = A0
+        · rw [hℓA] at hCℓ ⊢
+          obtain ⟨y, hyA, hyC, -⟩ := exists_point_on_ne pl (by omega) A0
+            (meet pl (join pl x0 (σ.toP x0)) A0) (meet pl (join pl x0 (σ.toP x0)) A0)
+          exact σ.fixed_line_of_fixed_points (hA0 _ hCℓ) (hA0 y hyA) (Ne.symm hyC) hCℓ hyA
+        by_cases hℓc : ℓ = join pl x0 (σ.toP x0)
+        · rw [hℓc]; exact hc
+        obtain ⟨y, hyℓ, hyC, -⟩ := exists_point_on_ne pl (by omega) ℓ
+          (meet pl (join pl x0 (σ.toP x0)) A0) (meet pl (join pl x0 (σ.toP x0)) A0)
+        have hyA : ¬ pl.inc y A0 := fun h => hyC (point_eq_of_two_lines pl hℓA hyℓ h hCℓ hC.2)
+        have hy : σ.toP y ≠ y := fun h => hyA ((hfix y).mp h)
+        have hd := join_fixed σ hσ2 hy
+        have hyd := (join_spec pl (fun h => hy h.symm)).1
+        have hdc : join pl y (σ.toP y) ≠ join pl x0 (σ.toP x0) := by
+          intro h
+          exact hyC (point_eq_of_two_lines pl hℓc hyℓ (h ▸ hyd) hCℓ hC.1)
+        have hCd : pl.inc (meet pl (join pl x0 (σ.toP x0)) A0) (join pl y (σ.toP y)) := by
+          obtain ⟨z, ⟨hzd, hzc⟩, -⟩ := pl.point_on _ _ hdc
+          have hz := σ.fixed_point_of_fixed_lines hd hc hdc hzd hzc
+          have : z = meet pl (join pl x0 (σ.toP x0)) A0 := eq_meet pl hcA hzc ((hfix z).mp hz)
+          rw [← this]; exact hzd
+        have : ℓ = join pl y (σ.toP y) := line_eq_of_two_points pl (Ne.symm hyC) hCℓ hyℓ hCd hyd
+        rw [this]; exact hd
+      exact false_of_elation hn4 hn σ hσ2 hσL2 hC.2 hfix hlines
+  · -- a fixed quadrangle
+    simp only [NoFixedQuad, not_forall, not_or] at hq
+    obtain ⟨A, B, C, D, hA, hB, hC, hD, hAB, hAC, hAD, hBC, hBD, hCD, h1, h2, h3, h4⟩ := hq
+    exact false_of_fixed_quadrangle hn4 σ hσ2 ⟨x0, hx0⟩ hA hB hC hD hAB hAC hAD hBC hBD hCD
+      h1 h2 h3 h4
+
+/-- A projective plane of order `18` has no collineation of order `2`. -/
+theorem no_involution_18 (pl : ProjectivePlane P L 18) (σ : Collineation pl)
+    (hσ : σ.toP ^ 2 = 1) : σ.toP = 1 :=
+  no_involution (by norm_num) (by norm_num) σ hσ
+
+end main
 
 end Involution
 
