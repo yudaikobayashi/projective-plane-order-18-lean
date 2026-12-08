@@ -576,6 +576,7 @@ variable {X : Type*} [Fintype X] [DecidableEq X] {τ : (X → ZMod 3) →ₗ[ZMo
 
 omit [DecidableEq X] in
 lemma tau_injective (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) : Function.Injective τ := by
+  classical
   rw [← LinearMap.ker_eq_bot, eq_bot_iff]
   intro x hx
   rw [LinearMap.mem_ker] at hx
