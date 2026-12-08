@@ -24,7 +24,8 @@ section Nil
 
 variable {K M : Type*} [Field K] [AddCommGroup M] [Module K M] [FiniteDimensional K M]
 
-lemma finrank_map_add_finrank_inf_ker (f : M →ₗ[K] M) (T : Submodule K M) :
+lemma finrank_map_add_finrank_inf_ker {M₂ : Type*} [AddCommGroup M₂] [Module K M₂]
+    (f : M →ₗ[K] M₂) (T : Submodule K M) :
     finrank K (T.map f) + finrank K ↥(LinearMap.ker f ⊓ T) = finrank K T := by
   have h := LinearMap.finrank_range_add_finrank_ker (f.domRestrict T)
   rw [LinearMap.range_domRestrict, LinearMap.ker_domRestrict] at h
@@ -564,6 +565,119 @@ theorem P_eq_bot_of_one (hn : ∃ n, (τ - 1) ^ n = 0)
   omega
 
 end Split
+
+/-! ## `V = 𝔽₃^X` with an isometry `τ` preserving `W` -/
+
+section Inst
+
+open Cois
+
+variable {X : Type*} [Fintype X] [DecidableEq X] {τ : (X → ZMod 3) →ₗ[ZMod 3] (X → ZMod 3)}
+
+omit [DecidableEq X] in
+lemma tau_injective (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) : Function.Injective τ := by
+  rw [← LinearMap.ker_eq_bot, eq_bot_iff]
+  intro x hx
+  rw [LinearMap.mem_ker] at hx
+  rw [Submodule.mem_bot]
+  ext i
+  have h := hiso x (Pi.single i 1)
+  rw [hx] at h
+  simpa using h.symm
+
+lemma tau_orth (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (W : Submodule (ZMod 3) (X → ZMod 3))
+    (hW : ∀ w ∈ W, τ w ∈ W) : ∀ v ∈ dot3.orthogonal W, τ v ∈ dot3.orthogonal W := by
+  have hmap : W.map τ = W := by
+    apply Submodule.eq_of_le_of_finrank_eq
+    · rintro _ ⟨w, hw, rfl⟩; exact hW w hw
+    · exact (LinearEquiv.finrank_eq (Submodule.equivMapOfInjective τ (tau_injective hiso) W)).symm
+  intro v hv
+  rw [LinearMap.BilinForm.mem_orthogonal_iff] at hv ⊢
+  intro w hw
+  rw [← hmap] at hw
+  obtain ⟨w', hw', rfl⟩ := hw
+  have := hv w' hw'
+  change dot3 (τ w') (τ v) = 0
+  change dot3 w' v = 0 at this
+  rw [dot3_apply, hiso, ← dot3_apply, this]
+
+/-! ### The space `Q = Y^⊥ / Y` (`Y^⊥ = W + W^⊥`) -/
+
+variable (W : Submodule (ZMod 3) (X → ZMod 3))
+
+/-- `T = W + W^⊥ = Y^⊥`. -/
+noncomputable def Tsp : Submodule (ZMod 3) (X → ZMod 3) := W ⊔ dot3.orthogonal W
+
+/-- `Y = W ∩ W^⊥`. -/
+noncomputable def Ysp : Submodule (ZMod 3) (X → ZMod 3) := W ⊓ dot3.orthogonal W
+
+/-- `Y` inside `T`. -/
+noncomputable def Yq : Submodule (ZMod 3) (Tsp W) := (Ysp W).comap (Tsp W).subtype
+
+/-- The dot product on `T`. -/
+noncomputable def betaT : LinearMap.BilinForm (ZMod 3) (Tsp W) :=
+  (dot3 : LinearMap.BilinForm (ZMod 3) (X → ZMod 3)).compl₁₂ (Tsp W).subtype (Tsp W).subtype
+
+lemma betaT_apply (s t : Tsp W) : betaT W s t = (s : X → ZMod 3) ⬝ᵥ (t : X → ZMod 3) := by
+  rw [betaT, LinearMap.compl₁₂_apply, dot3_apply]
+  rfl
+
+lemma dot_Y_T {y t : X → ZMod 3} (hy : y ∈ Ysp W) (ht : t ∈ Tsp W) : y ⬝ᵥ t = 0 := by
+  obtain ⟨hyW, hyO⟩ := Submodule.mem_inf.mp hy
+  obtain ⟨a, ha, c, hc, rfl⟩ := Submodule.mem_sup.mp ht
+  rw [dotProduct_add, dotProduct_comm, orth_dot ha hyO, orth_dot hyW hc, add_zero]
+
+lemma Yq_le_ker : Yq W ≤ LinearMap.ker (betaT W) := by
+  intro y hy
+  rw [LinearMap.mem_ker]
+  ext t
+  rw [betaT_apply, LinearMap.zero_apply]
+  exact dot_Y_T W hy t.property
+
+lemma Yq_le_ker_flip : Yq W ≤ LinearMap.ker (LinearMap.flip (betaT W)) := by
+  intro y hy
+  rw [LinearMap.mem_ker]
+  ext t
+  rw [LinearMap.flip_apply, betaT_apply, LinearMap.zero_apply, dotProduct_comm]
+  exact dot_Y_T W hy t.property
+
+/-- The induced form on `Q = T / Y`. -/
+noncomputable def betaQ : LinearMap.BilinForm (ZMod 3) (Tsp W ⧸ Yq W) :=
+  (betaT W).liftQ₂ (Yq W) (Yq W) (Yq_le_ker W) (Yq_le_ker_flip W)
+
+lemma betaQ_mk (s t : Tsp W) :
+    betaQ W (Submodule.Quotient.mk s) (Submodule.Quotient.mk t) =
+      (s : X → ZMod 3) ⬝ᵥ (t : X → ZMod 3) := by
+  rw [betaQ, LinearMap.liftQ₂_mk, betaT_apply]
+
+lemma betaQ_symm (x y : Tsp W ⧸ Yq W) : betaQ W x y = betaQ W y x := by
+  induction x using Submodule.Quotient.induction_on
+  induction y using Submodule.Quotient.induction_on
+  rw [betaQ_mk, betaQ_mk, dotProduct_comm]
+
+lemma betaQ_nondeg (x : Tsp W ⧸ Yq W) (hx : ∀ y, betaQ W x y = 0) : x = 0 := by
+  induction x using Submodule.Quotient.induction_on with
+  | _ t =>
+  rw [Submodule.Quotient.mk_eq_zero]
+  have h : ∀ s ∈ Tsp W, (t : X → ZMod 3) ⬝ᵥ s = 0 := fun s hs => by
+    have := hx (Submodule.Quotient.mk ⟨s, hs⟩)
+    rwa [betaQ_mk] at this
+  have h1 : (t : X → ZMod 3) ∈ dot3.orthogonal W := by
+    rw [LinearMap.BilinForm.mem_orthogonal_iff]
+    intro w hw
+    change dot3 w t = 0
+    rw [dot3_apply, dotProduct_comm]
+    exact h w (Submodule.mem_sup_left hw)
+  have h2 : (t : X → ZMod 3) ∈ dot3.orthogonal (dot3.orthogonal W) := by
+    rw [LinearMap.BilinForm.mem_orthogonal_iff]
+    intro w hw
+    change dot3 w t = 0
+    rw [dot3_apply, dotProduct_comm]
+    exact h w (Submodule.mem_sup_right hw)
+  rw [orth_orth] at h2
+  exact Submodule.mem_inf.mpr ⟨h2, h1⟩
+
+end Inst
 
 end Sym
 end Order5
