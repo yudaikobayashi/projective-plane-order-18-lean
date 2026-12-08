@@ -150,6 +150,48 @@ lemma pair_zero (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ 
   rw [hc, add_comm, pow_add, ha, mul_zero, LinearMap.zero_apply, map_zero, LinearMap.zero_apply,
     mul_zero]
 
+lemma pair_zero_left (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    (u v : M) : β u (((τ - 1) ^ b) v) = (-1) ^ b * β (((τ - 1) ^ b) u) v := by
+  have h := pair_eq hiso ha (zero_add b) u v
+  rwa [pow_zero, one_apply_eq_self] at h
+
+/-- If `ν^(b+1) = 0` and `ν^b` has rank `1` (one Jordan block of maximal length `b + 1`), then
+`b` is even and some `x₀` has `β(ν^b x₀, x₀) ≠ 0`. -/
+theorem top_even (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ x) (τ y) = β x y)
+    (hnd : ∀ x, (∀ y, β x y = 0) → x = 0) {b : ℕ} (ha : (τ - 1) ^ (b + 1) = 0)
+    (h1 : finrank (ZMod 3) (LinearMap.range ((τ - 1) ^ b)) = 1) :
+    ∃ x0, β (((τ - 1) ^ b) x0) x0 ≠ 0 ∧ Even b := by
+  have hne : LinearMap.range ((τ - 1) ^ b) ≠ ⊥ := by
+    intro h; rw [h, finrank_bot] at h1; exact absurd h1 (by norm_num)
+  obtain ⟨w, ⟨x0, rfl⟩, hw⟩ := Submodule.ne_bot_iff _ |>.mp hne
+  obtain ⟨y, hy⟩ : ∃ y, β (((τ - 1) ^ b) x0) y ≠ 0 := by
+    by_contra h
+    push Not at h
+    exact hw (hnd _ h)
+  obtain ⟨c, hc⟩ := (finrank_eq_one_iff_of_ne_zero'
+    (⟨((τ - 1) ^ b) x0, x0, rfl⟩ : LinearMap.range ((τ - 1) ^ b))
+    (by intro h; exact hw (congrArg Subtype.val h))).mp h1 ⟨((τ - 1) ^ b) y, y, rfl⟩
+  have hc' : c • ((τ - 1) ^ b) x0 = ((τ - 1) ^ b) y := congrArg Subtype.val hc
+  set g := β (((τ - 1) ^ b) x0) x0 with hg
+  set e : ZMod 3 := (-1) ^ b with he
+  have hee : e * e = 1 := by rw [he, ← pow_add, ← two_mul, pow_mul]; norm_num
+  have k1 := pair_zero_left hiso ha x0 y
+  have k2 := pair_zero_left hiso ha x0 x0
+  rw [← hc', map_smul, smul_eq_mul, k2] at k1
+  have k3 : β (((τ - 1) ^ b) x0) y = c * g := by
+    linear_combination (-e) * k1 + (c * g) * hee - β (((τ - 1) ^ b) x0) y * hee
+  have hg0 : g ≠ 0 := by intro h0; rw [k3, h0, mul_zero] at hy; exact hy rfl
+  refine ⟨x0, hg0, ?_⟩
+  have k4 : g = e * g := by rw [← k2, hs]
+  have he1 : e = 1 := by
+    have : (e - 1) * g = 0 := by linear_combination -k4
+    rcases mul_eq_zero.mp this with h | h
+    · exact sub_eq_zero.mp h
+    · exact absurd h hg0
+  rcases Nat.even_or_odd b with hb | hb
+  · exact hb
+  · rw [he, hb.neg_one_pow] at he1; exact absurd he1 (by decide)
+
 end Form
 
 end Sym
