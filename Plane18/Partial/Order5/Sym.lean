@@ -961,6 +961,93 @@ lemma finrank_ker_le {c : ℕ} (s : Fin c → X) (hcyc : ∀ x, ∃ i n, x = (σ
 
 end Perm
 
+/-! ## Theorem `o5sym` -/
+
+section Main
+
+open Cois Mod3
+
+variable {X E L0 : Type*} [Fintype X] [DecidableEq X] [Fintype E] [DecidableEq E] [Fintype L0]
+
+/-- An automorphism `(σ, ρ)` of `B` (`B (σ x) (ρ e) = B x e`) gives `τ W = W`. -/
+lemma Wsp_inv (B : X → E → ℕ) (σ : Equiv.Perm X) (ρ : Equiv.Perm E)
+    (hB : ∀ x e, B (σ x) (ρ e) = B x e) : ∀ w ∈ Wsp B, tauP σ w ∈ Wsp B := by
+  rintro _ ⟨u, rfl⟩
+  refine ⟨⟨fun e => (u : E → ZMod 3) (ρ e), ?_⟩, ?_⟩
+  · change ∑ e, (u : E → ZMod 3) (ρ e) = 0
+    rw [Equiv.sum_comp ρ (fun e => (u : E → ZMod 3) e)]
+    exact u.property
+  · funext x
+    rw [tauP_apply]
+    simp only [psi, LinearMap.comp_apply, Submodule.subtype_apply, Matrix.mulVecLin_apply,
+      Matrix.mulVec, dotProduct, Bz, Matrix.of_apply]
+    rw [← Equiv.sum_comp ρ (fun e => ((B (σ x) e : ℕ) : ZMod 3) * (u : E → ZMod 3) e)]
+    simp only [hB]
+
+/-- `r = dim W - dim Y`. -/
+lemma formRank_eq (f : E → L0 → Fin 3) (B : X → E → ℕ) (hL : Fintype.card L0 = 13)
+    (hF2 : ∀ e e', e ≠ e' → agree f e e' + ∑ x, B x e * B x e' = 5)
+    (hdiag : ∀ e, ∑ x, B x e * B x e = 10) :
+    formRank (form B) = finrank (ZMod 3) (Wsp B) - finrank (ZMod 3) (Ysp (Wsp B)) := by
+  obtain ⟨x, hspan, hind⟩ := exists_basis_mod_rad (form B) rfl
+  obtain ⟨h1, h2, -⟩ := transfer f B hL hF2 hdiag x hspan hind
+  have hdim := finrank_eq_of_basis_mod (Wsp B) _ (psi B ∘ x) h1
+    (fun c hc => h2 c (Submodule.mem_inf.mp hc).2)
+  rw [Ysp, hdim]
+  omega
+
+/-- Theorem `o5sym`, first case: `B` has an automorphism `(σ, ρ)` with `σ^9 = 1` and at most
+three `σ`-orbits on the rows; if `r` is odd and `r > 9`, `W = B(1^⊥)` is coisotropic. -/
+theorem o5sym_nine (f : E → L0 → Fin 3) (B : X → E → ℕ) (hL : Fintype.card L0 = 13)
+    (hF2 : ∀ e e', e ≠ e' → agree f e e' + ∑ x, B x e * B x e' = 5)
+    (hdiag : ∀ e, ∑ x, B x e * B x e = 10) (σ : Equiv.Perm X) (ρ : Equiv.Perm E)
+    (hB : ∀ x e, B (σ x) (ρ e) = B x e) (s : Fin 3 → X)
+    (hcyc : ∀ x, ∃ i n, x = (σ ^ n) (s i)) (h9 : σ ^ 9 = 1)
+    (hodd : Odd (formRank (form B))) (hgt : 9 < formRank (form B)) :
+    dot3.orthogonal (Wsp B) ≤ Wsp B := by
+  rw [formRank_eq f B hL hF2 hdiag] at hodd hgt
+  exact cois_of_nine (tauP_iso σ) (Wsp_inv B σ ρ hB) (nu_pow_nine σ h9)
+    (finrank_ker_le σ s hcyc) hodd hgt
+
+/-- Theorem `o5sym`, second case: one `σ`-orbit on the rows, `σ^27 = 1`, `r` odd. -/
+theorem o5sym_one (f : E → L0 → Fin 3) (B : X → E → ℕ) (hL : Fintype.card L0 = 13)
+    (hF2 : ∀ e e', e ≠ e' → agree f e e' + ∑ x, B x e * B x e' = 5)
+    (hdiag : ∀ e, ∑ x, B x e * B x e = 10) (σ : Equiv.Perm X) (ρ : Equiv.Perm E)
+    (hB : ∀ x e, B (σ x) (ρ e) = B x e) (s : Fin 1 → X)
+    (hcyc : ∀ x, ∃ i n, x = (σ ^ n) (s i)) (h27 : σ ^ 27 = 1)
+    (hodd : Odd (formRank (form B))) :
+    dot3.orthogonal (Wsp B) ≤ Wsp B := by
+  rw [formRank_eq f B hL hF2 hdiag] at hodd
+  have := hodd.pos
+  exact cois_of_one (tauP_iso σ) (Wsp_inv B σ ρ hB) (nu_pow_twentyseven σ h27)
+    (finrank_ker_le σ s hcyc) (by omega)
+
+/-- Theorem `o5sym`, "in particular" (first case): `r ≠ 13` (for `|X| = 27`). -/
+theorem o5sym_nine_ne_13 (f : E → L0 → Fin 3) (B : X → E → ℕ) (hL : Fintype.card L0 = 13)
+    (hX : Fintype.card X = 27)
+    (hF2 : ∀ e e', e ≠ e' → agree f e e' + ∑ x, B x e * B x e' = 5)
+    (hdiag : ∀ e, ∑ x, B x e * B x e = 10) (σ : Equiv.Perm X) (ρ : Equiv.Perm E)
+    (hB : ∀ x e, B (σ x) (ρ e) = B x e) (s : Fin 3 → X)
+    (hcyc : ∀ x, ∃ i n, x = (σ ^ n) (s i)) (h9 : σ ^ 9 = 1) :
+    formRank (form B) ≠ 13 := by
+  intro h
+  exact not_coisotropic f B hL hX hF2 hdiag h
+    (o5sym_nine f B hL hF2 hdiag σ ρ hB s hcyc h9 (by rw [h]; decide) (by rw [h]; norm_num))
+
+/-- Theorem `o5sym`, "in particular" (second case): `r ≠ 13` (for `|X| = 27`). -/
+theorem o5sym_one_ne_13 (f : E → L0 → Fin 3) (B : X → E → ℕ) (hL : Fintype.card L0 = 13)
+    (hX : Fintype.card X = 27)
+    (hF2 : ∀ e e', e ≠ e' → agree f e e' + ∑ x, B x e * B x e' = 5)
+    (hdiag : ∀ e, ∑ x, B x e * B x e = 10) (σ : Equiv.Perm X) (ρ : Equiv.Perm E)
+    (hB : ∀ x e, B (σ x) (ρ e) = B x e) (s : Fin 1 → X)
+    (hcyc : ∀ x, ∃ i n, x = (σ ^ n) (s i)) (h27 : σ ^ 27 = 1) :
+    formRank (form B) ≠ 13 := by
+  intro h
+  exact not_coisotropic f B hL hX hF2 hdiag h
+    (o5sym_one f B hL hF2 hdiag σ ρ hB s hcyc h27 (by rw [h]; decide))
+
+end Main
+
 end Sym
 end Order5
 end Plane18
