@@ -468,6 +468,103 @@ theorem not_two_blocks (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ x
 
 end OneBlock
 
+/-! ## The split `Y^⊥/Y = N ⊕ P` -/
+
+section Split
+
+variable {M : Type*} [AddCommGroup M] [Module (ZMod 3) M] [FiniteDimensional (ZMod 3) M]
+  {β : LinearMap.BilinForm (ZMod 3) M} {τ : M →ₗ[ZMod 3] M}
+
+lemma restrict_pow_eq_zero (S : Submodule (ZMod 3) M) (hS : ∀ x ∈ S, τ x ∈ S) {n : ℕ}
+    (h : (τ - 1) ^ n = 0) : (τ.restrict hS - 1) ^ n = 0 := by
+  refine LinearMap.ext fun x => Subtype.ext ?_
+  rw [restrict_pow, h]
+  rfl
+
+lemma finrank_ker_restrict (S : Submodule (ZMod 3) M) (hS : ∀ x ∈ S, τ x ∈ S) :
+    finrank (ZMod 3) (LinearMap.ker (τ.restrict hS - 1)) =
+      finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ S) := by
+  refine le_antisymm (finrank_ker_restrict_le S hS) ?_
+  rw [← Submodule.finrank_map_subtype_eq]
+  apply Submodule.finrank_mono
+  intro v hv
+  obtain ⟨hv1, hv2⟩ := Submodule.mem_inf.mp hv
+  refine ⟨⟨v, hv2⟩, ?_, rfl⟩
+  change (τ.restrict hS - 1) ⟨v, hv2⟩ = 0
+  apply Subtype.ext
+  have h := restrict_pow S hS 1 ⟨v, hv2⟩
+  rw [pow_one, pow_one] at h
+  rw [h, Submodule.coe_zero]
+  exact hv1
+
+/-- `c(S) ≥ 1` for a non-zero invariant subspace. -/
+lemma one_le_ker_inf (hn : ∃ n, (τ - 1) ^ n = 0) (S : Submodule (ZMod 3) M)
+    (hS : ∀ x ∈ S, τ x ∈ S) (h0 : 0 < finrank (ZMod 3) S) :
+    1 ≤ finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ S) := by
+  obtain ⟨n, hn⟩ := hn
+  have h := finrank_le_of_pow _ (restrict_pow_eq_zero S hS hn)
+  rw [finrank_ker_restrict] at h
+  rcases Nat.eq_zero_or_pos (finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ S)) with h1 | h1
+  · rw [h1, mul_zero] at h; omega
+  · exact h1
+
+lemma ker_inf_add_le (N P : Submodule (ZMod 3) M) (hNP : N ⊓ P = ⊥) :
+    finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ N) + finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ P) ≤
+      finrank (ZMod 3) (LinearMap.ker (τ - 1)) := by
+  have h1 := Submodule.finrank_sup_add_finrank_inf_eq (LinearMap.ker (τ - 1) ⊓ N)
+    (LinearMap.ker (τ - 1) ⊓ P)
+  have h2 : (LinearMap.ker (τ - 1) ⊓ N) ⊓ (LinearMap.ker (τ - 1) ⊓ P) = ⊥ := by
+    rw [eq_bot_iff, ← hNP]
+    intro v hv
+    exact Submodule.mem_inf.mpr ⟨(Submodule.mem_inf.mp (Submodule.mem_inf.mp hv).1).2,
+      (Submodule.mem_inf.mp (Submodule.mem_inf.mp hv).2).2⟩
+  have h3 := Submodule.finrank_mono (sup_le inf_le_left inf_le_left :
+    (LinearMap.ker (τ - 1) ⊓ N) ⊔ (LinearMap.ker (τ - 1) ⊓ P) ≤ LinearMap.ker (τ - 1))
+  rw [h2, finrank_bot] at h1
+  omega
+
+/-- Core of Theorem `o5sym`, first case: `Q = N ⊕ P` orthogonal, `τ`-invariant, `ν^9 = 0`,
+`c(Q) ≤ 3`, `dim N` odd and `> 9` ⇒ `P = 0`. -/
+theorem P_eq_bot_of_nine (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ x) (τ y) = β x y)
+    (hnd : ∀ x, (∀ y, β x y = 0) → x = 0) (h9 : (τ - 1) ^ 9 = 0)
+    (hc : finrank (ZMod 3) (LinearMap.ker (τ - 1)) ≤ 3)
+    (N P : Submodule (ZMod 3) M) (hN : ∀ x ∈ N, τ x ∈ N) (hP : ∀ x ∈ P, τ x ∈ P)
+    (hNP : N ⊓ P = ⊥) (hsup : N ⊔ P = ⊤) (horth : ∀ x ∈ N, ∀ y ∈ P, β x y = 0)
+    (hodd : Odd (finrank (ZMod 3) N)) (hgt : 9 < finrank (ZMod 3) N) : P = ⊥ := by
+  have hn : ∃ n, (τ - 1) ^ n = 0 := ⟨9, h9⟩
+  have hadd := ker_inf_add_le (τ := τ) N P hNP
+  have hNc := finrank_le_of_pow _ (restrict_pow_eq_zero N hN h9)
+  rw [finrank_ker_restrict] at hNc
+  by_contra hP0
+  have hP1 := one_le_ker_inf hn P hP (by
+    rw [Nat.pos_iff_ne_zero, Ne, Submodule.finrank_eq_zero]; exact hP0)
+  have hN2 : finrank (ZMod 3) (LinearMap.ker (τ.restrict hN - 1)) = 2 := by
+    rw [finrank_ker_restrict]; omega
+  refine not_two_blocks (β := β.compl₁₂ N.subtype N.subtype) (τ := τ.restrict hN)
+    (fun x y => hs x y) (fun x y => hiso x y) ?_ ⟨9, restrict_pow_eq_zero N hN h9⟩ hN2 hodd
+  intro x hx
+  apply Subtype.ext
+  apply hnd x
+  intro y
+  have : y ∈ N ⊔ P := hsup ▸ Submodule.mem_top
+  obtain ⟨n, hn, p, hp, rfl⟩ := Submodule.mem_sup.mp this
+  rw [map_add, horth x x.property p hp, add_zero]
+  exact hx ⟨n, hn⟩
+
+/-- Core of Theorem `o5sym`, second case: `c(Q) ≤ 1` and `N ≠ 0` ⇒ `P = 0`. -/
+theorem P_eq_bot_of_one (hn : ∃ n, (τ - 1) ^ n = 0)
+    (hc : finrank (ZMod 3) (LinearMap.ker (τ - 1)) ≤ 1)
+    (N P : Submodule (ZMod 3) M) (hN : ∀ x ∈ N, τ x ∈ N) (hP : ∀ x ∈ P, τ x ∈ P)
+    (hNP : N ⊓ P = ⊥) (h0 : 0 < finrank (ZMod 3) N) : P = ⊥ := by
+  have hadd := ker_inf_add_le (τ := τ) N P hNP
+  have hN1 := one_le_ker_inf hn N hN h0
+  by_contra hP0
+  have hP1 := one_le_ker_inf hn P hP (by
+    rw [Nat.pos_iff_ne_zero, Ne, Submodule.finrank_eq_zero]; exact hP0)
+  omega
+
+end Split
+
 end Sym
 end Order5
 end Plane18
