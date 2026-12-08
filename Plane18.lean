@@ -31,3 +31,10 @@ import Plane18.Partial.Invariant
 import Plane18.Partial.OrbitDecomp
 import Plane18.Partial.R343
 import Plane18.Partial.TDelta
+import Plane18.Partial.Order5.Mod3
+import Plane18.Partial.Order5.Cois
+import Plane18.Partial.Order5.CoisGen
+import Plane18.Partial.Order5.Crit
+import Plane18.Partial.Order5.Sym
+import Plane18.Partial.Order5.Duality
+import Plane18.Partial.Order5.W28
