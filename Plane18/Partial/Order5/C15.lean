@@ -1,10 +1,23 @@
 import Plane18.Partial.Order5.SymDual
 
 /-!
-# Order-5 collineations: the group `C₁₅` with an elation, Lemma `c15Em3`
+# Order-5 collineations: the group `C₁₅` with an elation, Lemmas `c15Em3` and `c15Eblk`
 
-Paper `plane18-collineation-groups/paper/main.tex`, paragraph "The group `C₁₅` with an elation",
-Lemma `c15Em3`.
+Paper `plane18-collineation-groups/paper/main.tex`, paragraph "The group `C₁₅` with an elation".
+Rows `I × ℤ₃`, columns `J × ℤ₃` (the `t`-cycles), `B_{(i,a),(j,b)} = c_{ij}(b - a)` (`Bblk`),
+`B̄_{ij} = Σ_b c_{ij}(b)` (`Bbar`), `τ = Q_t` the shift of the columns on `1^⊥` (`tau`).
+
+* General: `formRank_compl₁₂_of_surjective` (pull-back along a surjection keeps the rank);
+  `formRank_s_eq` (for an isometry `τ`, `τ³ = 1`, over `𝔽₃`: the rank of `(x,z) ↦ β(x, (1+τ+τ²)z)`
+  is `dim ν²(V / rad)`, `ν = τ - 1`); `three_mul_formRank_s_le` (`3 m₃ ≤ r`).
+* Lemma `c15Em3`: `m3_eq` (`m₃ = rank(B̄ᵀB̄|_{1^⊥})`, via `form_s_eq`: `(x, ν²z) = π(x)ᵀB̄ᵀB̄π(z)`),
+  `m3_eq_finrank`, `c15Em3` (`≤ 4` from `r ≤ 13`), `c15Em3_dual` (`B̄B̄ᵀ`), `O5Data.c15Em3`.
+* Lemma `c15Eblk`: `block_facts` (a block contributes `4C(n₂,2) + 2n₂n₁ + C(n₁,2)`),
+  `eblk_core` (`δ ∈ {0,1,2,4,5,8}`; if `1 ≤ δ ≤ 4` then `δ ∈ {1,2,4}`, no block with three
+  non-zero values, and one of the four distributions `Dist`), `c15Eblk_col`, `c15Eblk_row`,
+  `O5Data.c15Eblk_col`, `O5Data.c15Eblk_row`. The geometric steps (ii), (iii) (`a(ℰ,tℰ) = 1 + n_B`,
+  i.e. `1 ≤ δ(ℰ,tℰ) ≤ 4`) are a hypothesis; only their finite facts are proved
+  (`cycle_agree`, `zmod5_three`).
 -/
 
 open Finset Module
@@ -619,6 +632,71 @@ theorem c15Em3 (D : O5Data P0 L0 E X) (hL : Fintype.card L0 = 13) (eX : X ≃ I 
     · rw [← D.diag_row (eX.symm x)]
       simp only [hB']
       exact Equiv.sum_comp eE.symm (fun e => D.B (eX.symm x) e * D.B (eX.symm x) e)
+
+/-- Lemma `c15Eblk` for `O5Data`, block column `j` (`ℰ` = the column `eE⁻¹ (j, 0)`, `tℰ` =
+`eE⁻¹ (j, 1)`). The geometric input `1 ≤ δ(ℰ, tℰ) ≤ 4` (steps (ii), (iii)) is a hypothesis. -/
+theorem c15Eblk_col (D : O5Data P0 L0 E X) (eX : X ≃ I × ZMod 3) (eE : E ≃ J × ZMod 3)
+    (c : I → J → ZMod 3 → ℕ) (hB : ∀ x e, D.B x e = Bblk c (eX x) (eE e)) (j : J)
+    (hδ : 1 ≤ ∑ x, D.B x (eE.symm (j, 0)) * D.B x (eE.symm (j, 1)) ∧
+      ∑ x, D.B x (eE.symm (j, 0)) * D.B x (eE.symm (j, 1)) ≤ 4) :
+    (∑ x, D.B x (eE.symm (j, 0)) * D.B x (eE.symm (j, 1)) = 1 ∨
+        ∑ x, D.B x (eE.symm (j, 0)) * D.B x (eE.symm (j, 1)) = 2 ∨
+        ∑ x, D.B x (eE.symm (j, 0)) * D.B x (eE.symm (j, 1)) = 4) ∧
+      (∀ i, n2 (c i j) + n1 (c i j) ≤ 2) ∧ Dist (fun i => c i j) := by
+  have hB' : ∀ y e, Bblk c y e = D.B (eX.symm y) (eE.symm e) := by
+    intro y e
+    rw [hB, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  have hs : ∑ x, D.B x (eE.symm (j, 0)) * D.B x (eE.symm (j, 1)) =
+      ∑ y, Bblk c y (j, 0) * Bblk c y (j, 1) := by
+    simp only [hB']
+    exact (Equiv.sum_comp eX.symm (fun x => D.B x (eE.symm (j, 0)) * D.B x (eE.symm (j, 1)))).symm
+  have hcnt : ∀ v, (univ.filter fun y => Bblk c y (j, 0) = v).card =
+      (univ.filter fun x => D.B x (eE.symm (j, 0)) = v).card := by
+    intro v
+    rw [Finset.card_filter, Finset.card_filter]
+    simp only [hB']
+    exact Equiv.sum_comp eX.symm (fun x => if D.B x (eE.symm (j, 0)) = v then 1 else 0)
+  have hle : ∀ i s, c i j s ≤ 2 := by
+    intro i s
+    have := hB' (i, 0) (j, s)
+    simp only [Bblk, sub_zero] at this
+    rw [this]
+    exact (D.F3_row _).1 _
+  rw [hs] at hδ ⊢
+  exact C15.c15Eblk_col c j hle ⟨(hcnt 2).trans (D.F3_col _).1, (hcnt 1).trans (D.F3_col _).2⟩ hδ
+
+/-- Lemma `c15Eblk` for `O5Data`, block row `i` (`𝒳` = the row `eX⁻¹ (i, 0)`, `t𝒳` =
+`eX⁻¹ (i, 1)`); `1 ≤ δ*(𝒳, t𝒳) ≤ 4` is a hypothesis. -/
+theorem c15Eblk_row (D : O5Data P0 L0 E X) (eX : X ≃ I × ZMod 3) (eE : E ≃ J × ZMod 3)
+    (c : I → J → ZMod 3 → ℕ) (hB : ∀ x e, D.B x e = Bblk c (eX x) (eE e)) (i : I)
+    (hδ : 1 ≤ ∑ e, D.B (eX.symm (i, 0)) e * D.B (eX.symm (i, 1)) e ∧
+      ∑ e, D.B (eX.symm (i, 0)) e * D.B (eX.symm (i, 1)) e ≤ 4) :
+    (∑ e, D.B (eX.symm (i, 0)) e * D.B (eX.symm (i, 1)) e = 1 ∨
+        ∑ e, D.B (eX.symm (i, 0)) e * D.B (eX.symm (i, 1)) e = 2 ∨
+        ∑ e, D.B (eX.symm (i, 0)) e * D.B (eX.symm (i, 1)) e = 4) ∧
+      (∀ j, n2 (cT c j i) + n1 (cT c j i) ≤ 2) ∧ Dist (fun j => cT c j i) := by
+  have hB' : ∀ y e, Bblk c y e = D.B (eX.symm y) (eE.symm e) := by
+    intro y e
+    rw [hB, Equiv.apply_symm_apply, Equiv.apply_symm_apply]
+  have hs : ∑ e, D.B (eX.symm (i, 0)) e * D.B (eX.symm (i, 1)) e =
+      ∑ e, Bblk c (i, 0) e * Bblk c (i, 1) e := by
+    simp only [hB']
+    exact (Equiv.sum_comp eE.symm (fun e => D.B (eX.symm (i, 0)) e * D.B (eX.symm (i, 1)) e)).symm
+  have hcnt : ∀ v, (univ.filter fun e => Bblk c (i, 0) e = v).card =
+      (univ.filter fun e => D.B (eX.symm (i, 0)) e = v).card := by
+    intro v
+    rw [Finset.card_filter, Finset.card_filter]
+    simp only [hB']
+    exact Equiv.sum_comp eE.symm (fun e => if D.B (eX.symm (i, 0)) e = v then 1 else 0)
+  have hle : ∀ j s, c i j s ≤ 2 := by
+    intro j s
+    have := hB' (i, 0) (j, s)
+    simp only [Bblk, sub_zero] at this
+    rw [this]
+    exact (D.F3_row _).1 _
+  rw [hs] at hδ ⊢
+  exact C15.c15Eblk_row c i hle
+    ⟨(hcnt 2).trans (D.F3_row _).2.1, (hcnt 1).trans (D.F3_row _).2.2⟩ hδ
 
 end O5Data
 
