@@ -349,6 +349,123 @@ lemma cyc_orth_tau (hiso : ∀ x y, β (τ x) (τ y) = β x y) {b : ℕ} (ha : (
       linear_combination h3
   exact main (b + 1) i (by omega)
 
+/-- A unipotent isometry of a non-degenerate space of odd dimension over `𝔽₃` does not have
+exactly two Jordan blocks. -/
+theorem not_two_blocks (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ x) (τ y) = β x y)
+    (hnd : ∀ x, (∀ y, β x y = 0) → x = 0) (hn : ∃ n, (τ - 1) ^ n = 0)
+    (hc : finrank (ZMod 3) (LinearMap.ker (τ - 1)) = 2) (hodd : Odd (finrank (ZMod 3) M)) :
+    False := by
+  have h0 : 0 < finrank (ZMod 3) M := hodd.pos
+  obtain ⟨b, ha, hb⟩ := exists_index (τ - 1) hn h0
+  have hd0 : d (τ - 1) 0 = 2 := by rw [d_zero, hc]
+  have hdb1 := one_le_d_top (τ - 1) ha hb
+  have hdle : ∀ i, d (τ - 1) i ≤ 2 := fun i => hd0 ▸ d_antitone _ (Nat.zero_le i)
+  have hdim := finrank_eq_sum_d_of_pow (τ - 1) ha
+  have hdb : d (τ - 1) b = 1 := by
+    by_contra h
+    have h2 : ∀ i ∈ range (b + 1), d (τ - 1) i = 2 := fun i hi => by
+      have := d_antitone (τ - 1) (show i ≤ b by simp at hi; omega)
+      have := hdle i
+      omega
+    rw [sum_congr rfl h2, sum_const, card_range, smul_eq_mul] at hdim
+    rw [hdim] at hodd
+    exact (Nat.not_even_iff_odd.mpr hodd) ⟨b + 1, by ring⟩
+  have hge : b + 2 ≤ finrank (ZMod 3) M := by
+    rw [hdim, sum_range_succ', hd0]
+    have h1 : ∀ i ∈ range b, 1 ≤ d (τ - 1) (i + 1) := fun i hi => by
+      have := d_antitone (τ - 1) (show i + 1 ≤ b by simp at hi; omega)
+      omega
+    have h2 := sum_le_sum h1
+    rw [sum_const, card_range, smul_eq_mul, mul_one] at h2
+    omega
+  have htop : finrank (ZMod 3) (LinearMap.range ((τ - 1) ^ b)) = 1 := by
+    rw [← d_top _ ha]; exact hdb
+  obtain ⟨x0, hg, heven⟩ := top_even hs hiso hnd ha htop
+  let u : Fin (b + 1) → M := fun i => ((τ - 1) ^ (i : ℕ)) x0
+  let U := Submodule.span (ZMod 3) (Set.range u)
+  have hexp : ∀ (c : Fin (b + 1) → ZMod 3) (w : M),
+      β (∑ i, c i • u i) w = ∑ i, c i * β (u i) w := by
+    intro c w
+    simp [map_sum, map_smul]
+  have hli : LinearIndependent (ZMod 3) u := by
+    rw [Fintype.linearIndependent_iff]
+    intro c hc0
+    have := cyc_indep hiso ha hg c (fun j => by
+      rw [← hexp, hc0, map_zero, LinearMap.zero_apply])
+    intro i
+    rw [this]
+    rfl
+  have hU : finrank (ZMod 3) U = b + 1 := by rw [finrank_span_eq_card hli, Fintype.card_fin]
+  have hinf : U ⊓ β.orthogonal U = ⊥ := by
+    rw [eq_bot_iff]
+    intro v hv
+    obtain ⟨hvU, hvO⟩ := Submodule.mem_inf.mp hv
+    obtain ⟨c, rfl⟩ := (Submodule.mem_span_range_iff_exists_fun (ZMod 3)).mp hvU
+    have hc0 := cyc_indep hiso ha hg c (fun j => by
+      rw [← hexp, hs]
+      exact (LinearMap.BilinForm.mem_orthogonal_iff.mp hvO) (u j) (Submodule.subset_span ⟨j, rfl⟩))
+    simp [hc0]
+  have hkerβ : LinearMap.ker β = ⊥ := by
+    rw [eq_bot_iff]
+    intro x hx
+    rw [LinearMap.mem_ker] at hx
+    exact (Submodule.mem_bot _).mpr (hnd x fun y => by rw [hx]; rfl)
+  have hsum := LinearMap.BilinForm.finrank_add_finrank_orthogonal' (B := β) U
+  rw [hkerβ, inf_bot_eq, finrank_bot, add_zero, hU] at hsum
+  have hsup : U ⊔ β.orthogonal U = ⊤ := by
+    apply Submodule.eq_top_of_finrank_eq
+    have := Submodule.finrank_sup_add_finrank_inf_eq U (β.orthogonal U)
+    rw [hinf, finrank_bot, hU] at this
+    omega
+  have hinv : ∀ v ∈ β.orthogonal U, τ v ∈ β.orthogonal U := by
+    intro v hv
+    rw [LinearMap.BilinForm.mem_orthogonal_iff] at hv ⊢
+    intro n hn
+    obtain ⟨c, rfl⟩ := (Submodule.mem_span_range_iff_exists_fun (ZMod 3)).mp hn
+    change β (∑ i, c i • u i) (τ v) = 0
+    rw [hexp]
+    refine sum_eq_zero fun i _ => ?_
+    rw [cyc_orth_tau hiso ha x0 v
+      (fun j hj => hv _ (Submodule.subset_span ⟨⟨j, by omega⟩, rfl⟩)) i, mul_zero]
+  have hnd' : ∀ x ∈ β.orthogonal U, (∀ y ∈ β.orthogonal U, β x y = 0) → x = 0 := by
+    intro x hx hy
+    apply hnd x
+    intro y
+    have : y ∈ U ⊔ β.orthogonal U := hsup ▸ Submodule.mem_top
+    obtain ⟨n, hn, y', hy', rfl⟩ := Submodule.mem_sup.mp this
+    rw [map_add, hy y' hy', add_zero, hs]
+    exact LinearMap.BilinForm.mem_orthogonal_iff.mp hx n hn
+  have hA : 1 ≤ finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ U) := by
+    rw [Nat.one_le_iff_ne_zero, Ne, Submodule.finrank_eq_zero]
+    intro h
+    have hm : u ⟨b, by omega⟩ ∈ LinearMap.ker (τ - 1) ⊓ U := by
+      refine Submodule.mem_inf.mpr ⟨?_, Submodule.subset_span ⟨_, rfl⟩⟩
+      rw [LinearMap.mem_ker]
+      change (τ - 1) (((τ - 1) ^ b) x0) = 0
+      rw [← mul_apply_eq_comp, ← pow_succ', ha, LinearMap.zero_apply]
+    rw [h, Submodule.mem_bot] at hm
+    apply hg
+    change β (u ⟨b, by omega⟩) x0 = 0
+    rw [hm, map_zero, LinearMap.zero_apply]
+  have hB : finrank (ZMod 3) ↥(LinearMap.ker (τ - 1) ⊓ β.orthogonal U) ≤ 1 := by
+    have h1 := Submodule.finrank_sup_add_finrank_inf_eq (LinearMap.ker (τ - 1) ⊓ U)
+      (LinearMap.ker (τ - 1) ⊓ β.orthogonal U)
+    have h2 : (LinearMap.ker (τ - 1) ⊓ U) ⊓ (LinearMap.ker (τ - 1) ⊓ β.orthogonal U) = ⊥ := by
+      rw [eq_bot_iff, ← hinf]
+      intro v hv
+      exact Submodule.mem_inf.mpr ⟨(Submodule.mem_inf.mp (Submodule.mem_inf.mp hv).1).2,
+        (Submodule.mem_inf.mp (Submodule.mem_inf.mp hv).2).2⟩
+    have h3 := Submodule.finrank_mono (sup_le inf_le_left inf_le_left :
+      (LinearMap.ker (τ - 1) ⊓ U) ⊔ (LinearMap.ker (τ - 1) ⊓ β.orthogonal U) ≤
+        LinearMap.ker (τ - 1))
+    rw [h2, finrank_bot] at h1
+    omega
+  have hodd' := odd_of_one_block_sub hs hiso hn (β.orthogonal U) hinv hnd' hB (by omega)
+  obtain ⟨k, hk⟩ := heven
+  obtain ⟨m, hm⟩ := hodd
+  obtain ⟨m', hm'⟩ := hodd'
+  omega
+
 end OneBlock
 
 end Sym
