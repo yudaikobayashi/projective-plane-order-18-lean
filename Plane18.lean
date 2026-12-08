@@ -34,6 +34,7 @@ import Plane18.Partial.TDelta
 import Plane18.Partial.Order19.Perm19
 import Plane18.Partial.Order19.Perm19Mult
 import Plane18.Partial.Order19.Char
+import Plane18.Partial.Order19.Rat
 import Plane18.Partial.Order5.Mod3
 import Plane18.Partial.Order5.Cois
 import Plane18.Partial.Order5.CoisGen
