@@ -1,0 +1,309 @@
+import Plane18.FixedStructure
+import Plane18.SmallWords.Hadel
+
+/-!
+# No collineation of order 2 when `n ≡ 2 (mod 4)`, `n > 2` (Hughes 1957)
+
+Notes: `plane11-work/code18/theory/o2inv/NOTES.md`, Step 3.
+
+* `false_of_elation`: an involutory elation (axis `A`, centre `C ∈ A`, the fixed points are
+  exactly the points of `A`, every line through `C` is fixed) is impossible.  For three lines
+  `m₁, m₂, m₃` through `C` other than `A`, a sign `s` with `s (σ x) = - s x` on the non-fixed
+  points gives `±1` vectors `uᵢ(ℓ) = s (ℓ ∩ mᵢ)` on a transversal `T` of the `n²/2` pairs
+  `{ℓ, σ ℓ}` of lines not through `C`; they are pairwise orthogonal, so `4 ∣ n²/2`.
+-/
+
+open Finset
+open scoped Classical
+
+namespace Plane18
+
+namespace Involution
+
+variable {P L : Type*} [Fintype P] [Fintype L] {n : ℕ}
+
+/-! ### A sum over a set split into pairs `{a, g a}` -/
+
+/-- The half of `S` where `a` comes before `g a`. -/
+noncomputable def half {α : Type*} [Fintype α] (g : α → α) (S : Finset α) : Finset α :=
+  S.filter fun a => Fintype.equivFin α a < Fintype.equivFin α (g a)
+
+/-- If an involution `g` without fixed points preserves `S` and `f ∘ g = f` on `S`, then
+`∑_S f = 2 ∑_{half} f`. -/
+theorem sum_eq_two_mul_sum_half {α : Type*} [Fintype α] (g : α → α) (hg : ∀ a, g (g a) = a)
+    (S : Finset α) (hS : ∀ a ∈ S, g a ∈ S) (hfix : ∀ a ∈ S, g a ≠ a) (f : α → ℤ)
+    (hf : ∀ a ∈ S, f (g a) = f a) :
+    ∑ a ∈ S, f a = 2 * ∑ a ∈ half g S, f a := by
+  set e := Fintype.equivFin α
+  rw [← Finset.sum_filter_add_sum_filter_not S (fun a => e a < e (g a))]
+  have : ∑ a ∈ S.filter (fun a => ¬ e a < e (g a)), f a = ∑ a ∈ half g S, f a := by
+    refine Finset.sum_nbij' g g ?_ ?_ ?_ ?_ ?_
+    · intro a ha
+      simp only [half, Finset.mem_filter] at ha ⊢
+      refine ⟨hS a ha.1, ?_⟩
+      rw [hg]
+      exact lt_of_le_of_ne (not_lt.mp ha.2) (fun h => hfix a ha.1 (e.injective h))
+    · intro a ha
+      simp only [half, Finset.mem_filter] at ha ⊢
+      refine ⟨hS a ha.1, ?_⟩
+      rw [hg]
+      exact not_lt.mpr ha.2.le
+    · intro a _; exact hg a
+    · intro a _; exact hg a
+    · intro a ha
+      simp only [Finset.mem_filter] at ha
+      exact (hf a ha.1).symm
+  rw [this, two_mul]
+  rfl
+
+/-! ### Geometry helpers -/
+
+section geometry
+
+variable (pl : ProjectivePlane P L n)
+
+lemma exists_point_on_ne (hn : 2 ≤ n) (ℓ : L) (x1 x2 : P) :
+    ∃ y, pl.inc y ℓ ∧ y ≠ x1 ∧ y ≠ x2 := by
+  by_contra h
+  push Not at h
+  have hsub : (univ.filter fun x => pl.inc x ℓ) ⊆ {x1, x2} := by
+    intro y hy
+    simp only [mem_filter, mem_univ, true_and] at hy
+    by_cases h1 : y = x1
+    · simp [h1]
+    · simp [h y hy h1]
+  have h1 := Finset.card_le_card hsub
+  rw [pl.card_on_line] at h1
+  have h2 : ({x1, x2} : Finset P).card ≤ 2 := (Finset.card_insert_le _ _).trans (by simp)
+  omega
+
+lemma exists_line_through_ne (hn : 2 ≤ n) (x : P) (l1 l2 : L) :
+    ∃ ℓ, pl.inc x ℓ ∧ ℓ ≠ l1 ∧ ℓ ≠ l2 := by
+  by_contra h
+  push Not at h
+  have hsub : (univ.filter fun ℓ => pl.inc x ℓ) ⊆ {l1, l2} := by
+    intro ℓ hℓ
+    simp only [mem_filter, mem_univ, true_and] at hℓ
+    by_cases h1 : ℓ = l1
+    · simp [h1]
+    · simp [h ℓ hℓ h1]
+  have h1 := Finset.card_le_card hsub
+  rw [pl.card_through] at h1
+  have h2 : ({l1, l2} : Finset L).card ≤ 2 := (Finset.card_insert_le _ _).trans (by simp)
+  omega
+
+/-- Two lines with the same points are equal. -/
+lemma line_ext (hn : 1 ≤ n) {ℓ m : L} (h : ∀ x, pl.inc x ℓ ↔ pl.inc x m) : ℓ = m := by
+  by_contra hne
+  have h1 : 1 < (univ.filter fun x => pl.inc x ℓ).card := by rw [pl.card_on_line]; omega
+  obtain ⟨x, hx, y, hy, hxy⟩ := Finset.one_lt_card.mp h1
+  simp only [mem_filter, mem_univ, true_and] at hx hy
+  exact hxy (point_eq_of_two_lines pl hne hx ((h x).mp hx) hy ((h y).mp hy))
+
+/-- The intersection of two lines. -/
+noncomputable def meet [Nonempty P] (ℓ m : L) : P :=
+  Classical.epsilon fun x => pl.inc x ℓ ∧ pl.inc x m
+
+/-- The line through two points. -/
+noncomputable def join [Nonempty L] (x y : P) : L :=
+  Classical.epsilon fun ℓ => pl.inc x ℓ ∧ pl.inc y ℓ
+
+lemma meet_spec [Nonempty P] {ℓ m : L} (h : ℓ ≠ m) :
+    pl.inc (meet pl ℓ m) ℓ ∧ pl.inc (meet pl ℓ m) m :=
+  Classical.epsilon_spec (pl.point_on ℓ m h).exists
+
+lemma join_spec [Nonempty L] {x y : P} (h : x ≠ y) :
+    pl.inc x (join pl x y) ∧ pl.inc y (join pl x y) :=
+  Classical.epsilon_spec (pl.line_through x y h).exists
+
+lemma eq_meet [Nonempty P] {ℓ m : L} (h : ℓ ≠ m) {x : P} (hx : pl.inc x ℓ) (hxm : pl.inc x m) :
+    x = meet pl ℓ m :=
+  point_eq_of_two_lines pl h hx hxm (meet_spec pl h).1 (meet_spec pl h).2
+
+lemma eq_join [Nonempty L] {x y : P} (h : x ≠ y) {ℓ : L} (hx : pl.inc x ℓ) (hy : pl.inc y ℓ) :
+    ℓ = join pl x y :=
+  line_eq_of_two_points pl h hx hy (join_spec pl h).1 (join_spec pl h).2
+
+end geometry
+
+/-! ### The elation case -/
+
+section elation
+
+variable {pl : ProjectivePlane P L n}
+
+/-- **No involutory elation** when `n ≡ 2 (mod 4)`, `n > 2`. -/
+theorem false_of_elation (hn4 : n % 4 = 2) (hn : 2 < n) (σ : Collineation pl)
+    (hσ2 : ∀ x, σ.toP (σ.toP x) = x) (hσL2 : ∀ ℓ, σ.toL (σ.toL ℓ) = ℓ)
+    {A : L} {C : P} (hCA : pl.inc C A)
+    (hfix : ∀ x, σ.toP x = x ↔ pl.inc x A)
+    (hlines : ∀ ℓ, pl.inc C ℓ → σ.toL ℓ = ℓ) : False := by
+  have : Nonempty P := ⟨C⟩
+  have : Nonempty L := ⟨A⟩
+  have hCfix : σ.toP C = C := (hfix C).mpr hCA
+  -- lines not through `C` are not fixed
+  have hnf : ∀ ℓ, ¬ pl.inc C ℓ → σ.toL ℓ ≠ ℓ := by
+    intro ℓ hCℓ hℓ
+    have hℓA : ℓ ≠ A := fun h => hCℓ (h ▸ hCA)
+    obtain ⟨y, hyℓ, hy1, -⟩ := exists_point_on_ne pl (by omega) ℓ (meet pl ℓ A) (meet pl ℓ A)
+    have hyA : ¬ pl.inc y A := fun h => hy1 (eq_meet pl hℓA hyℓ h)
+    have hyC : C ≠ y := fun h => hCℓ (h ▸ hyℓ)
+    have hm := join_spec pl hyC
+    have hne : ℓ ≠ join pl C y := fun h => hCℓ (h ▸ hm.1)
+    have := σ.fixed_point_of_fixed_lines hℓ (hlines _ hm.1) hne hyℓ hm.2
+    exact hyA ((hfix y).mp this)
+  -- the sign `s`
+  set e := Fintype.equivFin P
+  set s : P → ℤ := fun x => if e x < e (σ.toP x) then 1 else -1 with hs_def
+  have hs : ∀ x, s x = 1 ∨ s x = -1 := fun x => by
+    simp only [hs_def]; split_ifs <;> simp
+  have hsanti : ∀ x, σ.toP x ≠ x → s (σ.toP x) = - s x := by
+    intro x hx
+    have hne : e x ≠ e (σ.toP x) := fun h => hx (e.injective h).symm
+    simp only [hs_def, hσ2]
+    by_cases h : e x < e (σ.toP x)
+    · have h' : ¬ e (σ.toP x) < e x := not_lt.mpr h.le
+      simp [h, h']
+    · have h' : e (σ.toP x) < e x := lt_of_le_of_ne (not_lt.mp h) hne.symm
+      simp [h, h']
+  -- points of a line through `C` other than `A`, other than `C`, are not fixed
+  have hmove : ∀ m x, pl.inc C m → m ≠ A → pl.inc x m → x ≠ C → σ.toP x ≠ x := by
+    intro m x hCm hmA hxm hxC hfx
+    exact hxC (point_eq_of_two_lines pl hmA hxm ((hfix x).mp hfx) hCm hCA)
+  -- `∑ s = 0` over a line through `C` minus `C`
+  have hsum0 : ∀ m, pl.inc C m → m ≠ A →
+      ∑ x ∈ univ.filter (fun x => pl.inc x m ∧ x ≠ C), s x = 0 := by
+    intro m hCm hmA
+    have hmfix := hlines m hCm
+    refine Finset.sum_involution (fun x _ => σ.toP x) ?_ ?_ ?_ ?_
+    · intro x hx
+      simp only [mem_filter, mem_univ, true_and] at hx
+      rw [hsanti x (hmove m x hCm hmA hx.1 hx.2)]; ring
+    · intro x hx _
+      simp only [mem_filter, mem_univ, true_and] at hx
+      exact hmove m x hCm hmA hx.1 hx.2
+    · intro x hx
+      simp only [mem_filter, mem_univ, true_and] at hx ⊢
+      refine ⟨?_, fun h => hx.2 ?_⟩
+      · have := (σ.inc_iff x m).mpr hx.1; rwa [hmfix] at this
+      · have := congrArg σ.toP h; rwa [hσ2, hCfix] at this
+    · intro x _; exact hσ2 x
+  -- three lines through `C` other than `A`
+  have hcardC : ((univ.filter fun ℓ => pl.inc C ℓ).erase A).card = n := by
+    rw [Finset.card_erase_of_mem (by simpa using hCA), pl.card_through]; simp
+  obtain ⟨m1, hm1, m2, hm2, m3, hm3, h12, h13, h23⟩ :=
+    Finset.two_lt_card.mp (by rw [hcardC]; omega)
+  simp only [mem_erase, mem_filter, mem_univ, true_and] at hm1 hm2 hm3
+  -- the lines not through `C`, and the half `T`
+  set Λ : Finset L := univ.filter fun ℓ => ¬ pl.inc C ℓ with hΛ_def
+  have hΛmem : ∀ ℓ, ℓ ∈ Λ ↔ ¬ pl.inc C ℓ := by intro ℓ; simp [hΛ_def]
+  have hΛσ : ∀ ℓ ∈ Λ, σ.toL ℓ ∈ Λ := by
+    intro ℓ hℓ
+    rw [hΛmem] at hℓ ⊢
+    intro h
+    rw [← hCfix, σ.inc_iff] at h
+    exact hℓ h
+  have hΛfix : ∀ ℓ ∈ Λ, σ.toL ℓ ≠ ℓ := fun ℓ hℓ => hnf ℓ ((hΛmem ℓ).mp hℓ)
+  have hcardΛ : Λ.card = n ^ 2 := by
+    have := Finset.card_filter_add_card_filter_not (s := (univ : Finset L))
+      (fun ℓ => pl.inc C ℓ)
+    rw [pl.card_through, card_univ, pl.card_lines] at this
+    simp only [hΛ_def]
+    omega
+  set T := half σ.toL Λ with hT_def
+  have hhalf := sum_eq_two_mul_sum_half σ.toL hσL2 Λ hΛσ hΛfix
+  have hcardT : 2 * T.card = n ^ 2 := by
+    have h := hhalf (fun _ => 1) (fun _ _ => rfl)
+    simp only [sum_const, nsmul_eq_mul, mul_one] at h
+    rw [hcardΛ] at h
+    exact_mod_cast h.symm
+  -- `u_m (σ ℓ) = - u_m ℓ`
+  have hmeetσ : ∀ m, pl.inc C m → m ≠ A → ∀ ℓ ∈ Λ,
+      s (meet pl (σ.toL ℓ) m) = - s (meet pl ℓ m) := by
+    intro m hCm hmA ℓ hℓ
+    have hCℓ := (hΛmem ℓ).mp hℓ
+    have hℓm : ℓ ≠ m := fun h => hCℓ (h ▸ hCm)
+    have hmfix := hlines m hCm
+    have hσℓm : σ.toL ℓ ≠ m := fun h => hℓm (by rw [← hσL2 ℓ, h, hmfix])
+    have hsp := meet_spec pl hℓm
+    have heq : σ.toP (meet pl ℓ m) = meet pl (σ.toL ℓ) m := by
+      apply eq_meet pl hσℓm
+      · exact (σ.inc_iff _ _).mpr hsp.1
+      · have := (σ.inc_iff _ _).mpr hsp.2; rwa [hmfix] at this
+    rw [← heq]
+    exact hsanti _ (hmove m _ hCm hmA hsp.2 (fun h => hCℓ (h ▸ hsp.1)))
+  -- the product formula
+  have hprod : ∀ mi mj, pl.inc C mi → pl.inc C mj → mi ≠ mj →
+      ∑ ℓ ∈ Λ, s (meet pl ℓ mi) * s (meet pl ℓ mj)
+        = (∑ x ∈ univ.filter (fun x => pl.inc x mi ∧ x ≠ C), s x) *
+          (∑ y ∈ univ.filter (fun y => pl.inc y mj ∧ y ≠ C), s y) := by
+    intro mi mj hCi hCj hij
+    rw [Finset.sum_mul_sum, ← Finset.sum_product']
+    have hxy : ∀ x y, pl.inc x mi → x ≠ C → pl.inc y mj → x ≠ y := by
+      intro x y hx hxC hy h
+      exact hxC (point_eq_of_two_lines pl hij hx (h ▸ hy) hCi hCj)
+    have hjoin : ∀ x y, pl.inc x mi → x ≠ C → pl.inc y mj → y ≠ C →
+        ¬ pl.inc C (join pl x y) := by
+      intro x y hx hxC hy hyC h
+      have hsp := join_spec pl (hxy x y hx hxC hy)
+      have e1 := line_eq_of_two_points pl (Ne.symm hxC) h hsp.1 hCi hx
+      exact hyC (point_eq_of_two_lines pl hij (e1 ▸ hsp.2) hy hCi hCj)
+    refine Finset.sum_nbij' (fun ℓ => (meet pl ℓ mi, meet pl ℓ mj))
+      (fun p => join pl p.1 p.2) ?_ ?_ ?_ ?_ ?_
+    · intro ℓ hℓ
+      have hCℓ := (hΛmem ℓ).mp hℓ
+      have hi := meet_spec pl (fun h : ℓ = mi => hCℓ (h ▸ hCi))
+      have hj := meet_spec pl (fun h : ℓ = mj => hCℓ (h ▸ hCj))
+      simp only [mem_product, mem_filter, mem_univ, true_and]
+      exact ⟨⟨hi.2, fun h => hCℓ (h ▸ hi.1)⟩, ⟨hj.2, fun h => hCℓ (h ▸ hj.1)⟩⟩
+    · rintro ⟨x, y⟩ hp
+      simp only [mem_product, mem_filter, mem_univ, true_and] at hp
+      exact (hΛmem _).mpr (hjoin x y hp.1.1 hp.1.2 hp.2.1 hp.2.2)
+    · intro ℓ hℓ
+      have hCℓ := (hΛmem ℓ).mp hℓ
+      have hi := meet_spec pl (fun h : ℓ = mi => hCℓ (h ▸ hCi))
+      have hj := meet_spec pl (fun h : ℓ = mj => hCℓ (h ▸ hCj))
+      have hne : meet pl ℓ mi ≠ meet pl ℓ mj :=
+        hxy _ _ hi.2 (fun h => hCℓ (h ▸ hi.1)) hj.2
+      exact (eq_join pl hne hi.1 hj.1).symm
+    · rintro ⟨x, y⟩ hp
+      simp only [mem_product, mem_filter, mem_univ, true_and] at hp
+      have hne := hxy x y hp.1.1 hp.1.2 hp.2.1
+      have hsp := join_spec pl hne
+      have hC := hjoin x y hp.1.1 hp.1.2 hp.2.1 hp.2.2
+      have hi : join pl x y ≠ mi := fun h => hC (h ▸ hCi)
+      have hj : join pl x y ≠ mj := fun h => hC (h ▸ hCj)
+      simp only [Prod.mk.injEq]
+      exact ⟨(eq_meet pl hi hsp.1 hp.1.1).symm, (eq_meet pl hj hsp.2 hp.2.1).symm⟩
+    · intro ℓ _; rfl
+  -- orthogonality on `T`
+  have horth : ∀ mi mj, pl.inc C mi → pl.inc C mj → mi ≠ mj → mi ≠ A → mj ≠ A →
+      ∑ ℓ ∈ T, s (meet pl ℓ mi) * s (meet pl ℓ mj) = 0 := by
+    intro mi mj hCi hCj hij hiA hjA
+    have h := hhalf (fun ℓ => s (meet pl ℓ mi) * s (meet pl ℓ mj)) (by
+      intro ℓ hℓ
+      rw [hmeetσ mi hCi hiA ℓ hℓ, hmeetσ mj hCj hjA ℓ hℓ]; ring)
+    rw [hprod mi mj hCi hCj hij, hsum0 mi hCi hiA, zero_mul] at h
+    linarith
+  -- the Hadamard core
+  have h4 := Hadel.four_dvd_card_of_three (κ := {ℓ // ℓ ∈ T})
+    (fun ℓ => s (meet pl ℓ.val m1)) (fun ℓ => s (meet pl ℓ.val m2)) (fun ℓ => s (meet pl ℓ.val m3))
+    (fun ℓ => hs _) (fun ℓ => hs _) (fun ℓ => hs _)
+    (by rw [Finset.sum_coe_sort T (fun ℓ => s (meet pl ℓ m1) * s (meet pl ℓ m2))]
+        exact horth m1 m2 hm1.2 hm2.2 h12 hm1.1 hm2.1)
+    (by rw [Finset.sum_coe_sort T (fun ℓ => s (meet pl ℓ m1) * s (meet pl ℓ m3))]
+        exact horth m1 m3 hm1.2 hm3.2 h13 hm1.1 hm3.1)
+    (by rw [Finset.sum_coe_sort T (fun ℓ => s (meet pl ℓ m2) * s (meet pl ℓ m3))]
+        exact horth m2 m3 hm2.2 hm3.2 h23 hm2.1 hm3.1)
+  rw [Fintype.card_coe] at h4
+  obtain ⟨r, hr⟩ := h4
+  obtain ⟨q, hq⟩ : ∃ q, n = 4 * q + 2 := ⟨n / 4, by omega⟩
+  subst hq
+  have h8 : 8 * r = 16 * (q * q) + 16 * q + 4 := by rw [hr] at hcardT; nlinarith [hcardT]
+  omega
+
+end elation
+
+end Involution
+
+end Plane18
