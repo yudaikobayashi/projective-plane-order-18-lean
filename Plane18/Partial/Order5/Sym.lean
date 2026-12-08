@@ -753,6 +753,100 @@ lemma finrank_ker_nuQ_le (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : �
   rw [← hνT] at e
   omega
 
+variable (W)
+
+/-- `N = W / Y` inside `Q`. -/
+noncomputable def Nq : Submodule (ZMod 3) (Tsp W ⧸ Yq W) :=
+  (W.comap (Tsp W).subtype).map (Yq W).mkQ
+
+/-- `P = W^⊥ / Y` inside `Q`. -/
+noncomputable def Pq : Submodule (ZMod 3) (Tsp W ⧸ Yq W) :=
+  ((dot3.orthogonal W).comap (Tsp W).subtype).map (Yq W).mkQ
+
+variable {W}
+
+lemma Nq_inv (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) :
+    ∀ x ∈ Nq W, tauQ hiso hW x ∈ Nq W := by
+  rintro _ ⟨t, ht, rfl⟩
+  refine ⟨τ.restrict (tau_T hiso hW) t, ?_, rfl⟩
+  rw [SetLike.mem_coe, Submodule.mem_comap, Submodule.subtype_apply,
+    LinearMap.coe_restrict_apply]
+  exact hW _ ht
+
+lemma Pq_inv (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W) :
+    ∀ x ∈ Pq W, tauQ hiso hW x ∈ Pq W := by
+  rintro _ ⟨t, ht, rfl⟩
+  refine ⟨τ.restrict (tau_T hiso hW) t, ?_, rfl⟩
+  rw [SetLike.mem_coe, Submodule.mem_comap, Submodule.subtype_apply,
+    LinearMap.coe_restrict_apply]
+  exact tau_orth hiso W hW _ ht
+
+variable (W)
+
+lemma NP_inf : Nq W ⊓ Pq W = ⊥ := by
+  rw [eq_bot_iff]
+  rintro x ⟨⟨a, ha, rfl⟩, ⟨c, hc, hac⟩⟩
+  rw [Submodule.mem_bot]
+  have h : c - a ∈ Yq W := by
+    rw [← Submodule.Quotient.eq]
+    exact hac
+  have hcW : (c : X → ZMod 3) ∈ W := by
+    have h1 := (Submodule.mem_inf.mp h).1
+    have h2 : (c : X → ZMod 3) = (c - a : Tsp W) + (a : X → ZMod 3) := by
+      rw [Submodule.coe_sub]; abel
+    rw [h2]
+    exact W.add_mem h1 ha
+  rw [← hac, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
+  exact Submodule.mem_inf.mpr ⟨hcW, hc⟩
+
+lemma NP_sup : Nq W ⊔ Pq W = ⊤ := by
+  rw [eq_top_iff]
+  rintro x -
+  induction x using Submodule.Quotient.induction_on with
+  | _ t =>
+  obtain ⟨a, ha, c, hc, htac⟩ := Submodule.mem_sup.mp t.property
+  have hT : ∀ v, v ∈ W → v ∈ Tsp W := fun v hv => Submodule.mem_sup_left hv
+  have hT' : ∀ v, v ∈ dot3.orthogonal W → v ∈ Tsp W := fun v hv => Submodule.mem_sup_right hv
+  have : t = ⟨a, hT a ha⟩ + ⟨c, hT' c hc⟩ :=
+    Subtype.ext (by rw [Submodule.coe_add]; exact htac.symm)
+  rw [this, Submodule.Quotient.mk_add]
+  refine Submodule.add_mem_sup (Submodule.mem_map_of_mem (f := (Yq W).mkQ) ?_)
+    (Submodule.mem_map_of_mem (f := (Yq W).mkQ) ?_)
+  · rw [Submodule.mem_comap, Submodule.subtype_apply]; exact ha
+  · rw [Submodule.mem_comap, Submodule.subtype_apply]; exact hc
+
+lemma NP_orth : ∀ x ∈ Nq W, ∀ y ∈ Pq W, betaQ W x y = 0 := by
+  rintro _ ⟨a, ha, rfl⟩ _ ⟨c, hc, rfl⟩
+  rw [Submodule.mkQ_apply, Submodule.mkQ_apply, betaQ_mk]
+  exact orth_dot ha hc
+
+lemma finrank_Nq :
+    finrank (ZMod 3) (Nq W) + finrank (ZMod 3) (Ysp W) = finrank (ZMod 3) W := by
+  have a := finrank_map_add_finrank_inf_ker (Yq W).mkQ (W.comap (Tsp W).subtype)
+  rw [Submodule.ker_mkQ] at a
+  have hY : Yq W ⊓ W.comap (Tsp W).subtype = Yq W :=
+    inf_eq_left.mpr fun y hy => (Submodule.mem_inf.mp hy).1
+  rw [hY] at a
+  have hW : finrank (ZMod 3) (W.comap (Tsp W).subtype) = finrank (ZMod 3) W := by
+    have e := Submodule.comapSubtypeEquivOfLe (le_sup_left : W ≤ Tsp W)
+    exact e.finrank_eq
+  have hYY : finrank (ZMod 3) (Yq W) = finrank (ZMod 3) (Ysp W) := by
+    have e := Submodule.comapSubtypeEquivOfLe
+      ((inf_le_left.trans le_sup_left) : Ysp W ≤ Tsp W)
+    exact e.finrank_eq
+  rw [hW, hYY] at a
+  exact a
+
+lemma cois_of_Pq (h : Pq W = ⊥) : dot3.orthogonal W ≤ W := by
+  intro v hv
+  have hT : v ∈ Tsp W := Submodule.mem_sup_right hv
+  have hm : (Yq W).mkQ ⟨v, hT⟩ ∈ Pq W := by
+    refine Submodule.mem_map_of_mem ?_
+    rw [Submodule.mem_comap, Submodule.subtype_apply]
+    exact hv
+  rw [h, Submodule.mem_bot, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero] at hm
+  exact (Submodule.mem_inf.mp hm).1
+
 end Inst
 
 end Sym
