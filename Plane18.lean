@@ -46,3 +46,4 @@ import Plane18.Partial.Order5.Spec
 import Plane18.Groups.Sylow
 import Plane18.Order3.Fixed
 import Plane18.Groups.Hall
+import Plane18.Order3.FlagTab
