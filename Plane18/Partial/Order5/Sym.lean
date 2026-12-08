@@ -15,6 +15,8 @@ of Jordan blocks of length `> i`; no Jordan theory is used.)
 open Finset Module
 
 set_option linter.unusedSectionVars false
+set_option linter.unusedDecidableInType false
+set_option linter.unusedFintypeInType false
 
 namespace Plane18
 namespace Order5
@@ -847,7 +849,117 @@ lemma cois_of_Pq (h : Pq W = ⊥) : dot3.orthogonal W ≤ W := by
   rw [h, Submodule.mem_bot, Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero] at hm
   exact (Submodule.mem_inf.mp hm).1
 
+variable {W}
+
+/-- Theorem `o5sym` for an isometry `τ` of `V = 𝔽₃^X` preserving `W`, first case:
+`ν^9 = 0`, `c(V) ≤ 3`, `dim W/Y` odd and `> 9` ⇒ `W` is coisotropic. -/
+theorem cois_of_nine (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W)
+    (h9 : (τ - 1) ^ 9 = 0) (hc : finrank (ZMod 3) (LinearMap.ker (τ - 1)) ≤ 3)
+    (hodd : Odd (finrank (ZMod 3) W - finrank (ZMod 3) (Ysp W)))
+    (hgt : 9 < finrank (ZMod 3) W - finrank (ZMod 3) (Ysp W)) :
+    dot3.orthogonal W ≤ W := by
+  have hN := finrank_Nq W
+  have hN' : finrank (ZMod 3) (Nq W) = finrank (ZMod 3) W - finrank (ZMod 3) (Ysp W) := by
+    omega
+  exact cois_of_Pq W (P_eq_bot_of_nine (β := betaQ W) (τ := tauQ hiso hW) (betaQ_symm W)
+    (tauQ_iso hiso hW) (betaQ_nondeg W) (nuQ_pow_eq_zero hiso hW h9)
+    ((finrank_ker_nuQ_le hiso hW).trans hc) (Nq W) (Pq W) (Nq_inv hiso hW) (Pq_inv hiso hW)
+    (NP_inf W) (NP_sup W) (NP_orth W) (hN' ▸ hodd) (hN' ▸ hgt))
+
+/-- Theorem `o5sym` for an isometry `τ` of `V = 𝔽₃^X` preserving `W`, second case:
+`ν` nilpotent, `c(V) ≤ 1`, `W ≠ Y` ⇒ `W` is coisotropic. -/
+theorem cois_of_one (hiso : ∀ x y, τ x ⬝ᵥ τ y = x ⬝ᵥ y) (hW : ∀ w ∈ W, τ w ∈ W)
+    {n : ℕ} (hn : (τ - 1) ^ n = 0) (hc : finrank (ZMod 3) (LinearMap.ker (τ - 1)) ≤ 1)
+    (h0 : finrank (ZMod 3) (Ysp W) < finrank (ZMod 3) W) :
+    dot3.orthogonal W ≤ W := by
+  have hN := finrank_Nq W
+  exact cois_of_Pq W (P_eq_bot_of_one (τ := tauQ hiso hW) ⟨n, nuQ_pow_eq_zero hiso hW hn⟩
+    ((finrank_ker_nuQ_le hiso hW).trans hc) (Nq W) (Pq W) (Nq_inv hiso hW) (Pq_inv hiso hW)
+    (NP_inf W) (by omega))
+
 end Inst
+
+/-! ## `τ` from a permutation of the rows -/
+
+section Perm
+
+open Cois
+
+variable {X : Type*} [Fintype X] [DecidableEq X] (σ : Equiv.Perm X)
+
+/-- `τ v = v ∘ σ`. -/
+noncomputable def tauP : (X → ZMod 3) →ₗ[ZMod 3] (X → ZMod 3) :=
+  LinearMap.funLeft (ZMod 3) (ZMod 3) σ
+
+lemma tauP_apply (v : X → ZMod 3) (x : X) : tauP σ v x = v (σ x) := rfl
+
+lemma tauP_iso (v w : X → ZMod 3) : tauP σ v ⬝ᵥ tauP σ w = v ⬝ᵥ w := by
+  simp only [dotProduct, tauP_apply]
+  exact Equiv.sum_comp σ (fun x => v x * w x)
+
+lemma tauP_pow_apply (n : ℕ) (v : X → ZMod 3) (x : X) :
+    ((tauP σ) ^ n) v x = v ((σ ^ n) x) := by
+  induction n generalizing v x with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ', mul_apply_eq_comp, tauP_apply, ih, pow_succ, Equiv.Perm.mul_apply]
+
+lemma end_three_eq_zero : (3 : Module.End (ZMod 3) (X → ZMod 3)) = 0 := by
+  ext v x
+  simp [show (3 : ZMod 3) = 0 from rfl]
+
+lemma sub_one_pow_three {R : Type*} [Ring R] (h3 : (3 : R) = 0) (a : R) :
+    (a - 1) ^ 3 = a ^ 3 - 1 := by
+  have : (a - 1) ^ 3 = a ^ 3 - 1 - 3 * (a ^ 2 - a) := by noncomm_ring
+  rw [this, h3, zero_mul, sub_zero]
+
+/-- If `σ^9 = 1` then `(τ - 1)^9 = 0`. -/
+lemma nu_pow_nine (h9 : σ ^ 9 = 1) : (tauP σ - 1) ^ 9 = 0 := by
+  have h3 := end_three_eq_zero (X := X)
+  have e : (tauP σ - 1) ^ 9 = (tauP σ) ^ 9 - 1 := by
+    rw [show 9 = 3 * 3 from rfl, pow_mul, sub_one_pow_three h3, sub_one_pow_three h3, ← pow_mul]
+  rw [e, sub_eq_zero]
+  refine LinearMap.ext fun v => funext fun x => ?_
+  rw [tauP_pow_apply, h9, Equiv.Perm.one_apply, one_apply_eq_self]
+
+/-- If `σ^27 = 1` then `(τ - 1)^27 = 0`. -/
+lemma nu_pow_twentyseven (h27 : σ ^ 27 = 1) : (tauP σ - 1) ^ 27 = 0 := by
+  have h3 := end_three_eq_zero (X := X)
+  have e : (tauP σ - 1) ^ 27 = (tauP σ) ^ 27 - 1 := by
+    rw [show 27 = 3 * 3 * 3 from rfl, pow_mul, pow_mul, sub_one_pow_three h3,
+      sub_one_pow_three h3, sub_one_pow_three h3, ← pow_mul, ← pow_mul]
+  rw [e, sub_eq_zero]
+  refine LinearMap.ext fun v => funext fun x => ?_
+  rw [tauP_pow_apply, h27, Equiv.Perm.one_apply, one_apply_eq_self]
+
+/-- If every point is in the `σ`-orbit of one of `c` points, `dim ker (τ - 1) ≤ c`. -/
+lemma finrank_ker_le {c : ℕ} (s : Fin c → X) (hcyc : ∀ x, ∃ i n, x = (σ ^ n) (s i)) :
+    finrank (ZMod 3) (LinearMap.ker (tauP σ - 1)) ≤ c := by
+  let g := (LinearMap.funLeft (ZMod 3) (ZMod 3) s).domRestrict (LinearMap.ker (tauP σ - 1))
+  have hinj : Function.Injective g := by
+    rw [← LinearMap.ker_eq_bot, eq_bot_iff]
+    rintro ⟨v, hv⟩ hg
+    rw [LinearMap.mem_ker] at hg hv
+    rw [Submodule.mem_bot]
+    have hτ : tauP σ v = v := by rw [← sub_eq_zero, ← hv]; rfl
+    have hpow : ∀ n : ℕ, ((tauP σ) ^ n) v = v := by
+      intro n
+      induction n with
+      | zero => simp
+      | succ n ih => rw [pow_succ, mul_apply_eq_comp, hτ, ih]
+    have hfix : ∀ (n : ℕ) (x : X), v ((σ ^ n) x) = v x := by
+      intro n x
+      rw [← tauP_pow_apply σ n v x, hpow]
+    apply Subtype.ext
+    funext x
+    obtain ⟨i, n, rfl⟩ := hcyc x
+    change v ((σ ^ n) (s i)) = 0
+    rw [hfix]
+    exact congrFun hg i
+  have := LinearMap.finrank_le_finrank_of_injective hinj
+  rwa [finrank_fintype_fun_eq_card, Fintype.card_fin] at this
+
+end Perm
 
 end Sym
 end Order5
