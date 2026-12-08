@@ -304,6 +304,83 @@ theorem false_of_elation (hn4 : n % 4 = 2) (hn : 2 < n) (σ : Collineation pl)
 
 end elation
 
+/-! ### Involutions: general facts -/
+
+section involution
+
+variable {pl : ProjectivePlane P L n}
+
+/-- `σ.toL` is an involution when `σ.toP` is. -/
+lemma toL_invol (hn : 1 ≤ n) (σ : Collineation pl) (hσ2 : ∀ x, σ.toP (σ.toP x) = x) (ℓ : L) :
+    σ.toL (σ.toL ℓ) = ℓ := by
+  apply line_ext pl hn
+  intro x
+  have h1 := σ.inc_iff (σ.toP x) (σ.toL ℓ)
+  have h2 := σ.inc_iff x ℓ
+  rw [hσ2] at h1
+  exact h1.trans h2
+
+/-- The line through a non-fixed point and its image is fixed. -/
+lemma join_fixed [Nonempty L] (σ : Collineation pl) (hσ2 : ∀ x, σ.toP (σ.toP x) = x) {x : P}
+    (hx : σ.toP x ≠ x) : σ.toL (join pl x (σ.toP x)) = join pl x (σ.toP x) := by
+  have hne : x ≠ σ.toP x := fun h => hx h.symm
+  have hsp := join_spec pl hne
+  apply eq_join pl hne
+  · have := (σ.inc_iff _ _).mpr hsp.2; rwa [hσ2] at this
+  · exact (σ.inc_iff _ _).mpr hsp.1
+
+/-- For `n` even, every line carries a fixed point of an involution. -/
+lemma exists_fixed_on_line (hn2 : n % 2 = 0) (σ : Collineation pl) (hσ : σ.toP ^ 2 = 1)
+    (hσL2 : ∀ ℓ, σ.toL (σ.toL ℓ) = ℓ) (ℓ : L) :
+    ∃ x, pl.inc x ℓ ∧ σ.toP x = x := by
+  by_cases hℓ : σ.toL ℓ = ℓ
+  · have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+    have h := σ.card_fixed_on_line_modEq 2 hσ ℓ hℓ
+    unfold Nat.ModEq at h
+    have hpos : 0 < (σ.fixedPts.filter fun x => pl.inc x ℓ).card := by omega
+    obtain ⟨x, hx⟩ := Finset.card_pos.mp hpos
+    simp only [mem_filter, Collineation.fixedPts, mem_univ, true_and] at hx
+    exact ⟨x, hx.2, hx.1⟩
+  · have hne : ℓ ≠ σ.toL ℓ := fun h => hℓ h.symm
+    obtain ⟨x, ⟨hx1, hx2⟩, huniq⟩ := pl.point_on ℓ (σ.toL ℓ) hne
+    refine ⟨x, hx1, ?_⟩
+    apply huniq
+    refine ⟨?_, (σ.inc_iff _ _).mpr hx1⟩
+    have := (σ.inc_iff _ _).mpr hx2; rwa [hσL2] at this
+
+/-- **No involutory homology** for `n` even: a fixed point `Q` off a pointwise fixed line `A`,
+and no other fixed points, contradicts the parity of the fixed points on a line through `Q`. -/
+theorem false_of_homology (hn2 : n % 2 = 0) (σ : Collineation pl) (hσ : σ.toP ^ 2 = 1)
+    {A : L} {Q : P} (hQ : σ.toP Q = Q) (hQA : ¬ pl.inc Q A)
+    (hA : ∀ x, pl.inc x A → σ.toP x = x) (hcov : ∀ x, σ.toP x = x → pl.inc x A ∨ x = Q) :
+    False := by
+  have : Nonempty L := ⟨A⟩
+  have hpos : 0 < (univ.filter fun x => pl.inc x A).card := by rw [pl.card_on_line]; omega
+  obtain ⟨X, hX⟩ := Finset.card_pos.mp hpos
+  simp only [mem_filter, mem_univ, true_and] at hX
+  have hQX : Q ≠ X := fun h => hQA (h ▸ hX)
+  have hsp := join_spec pl hQX
+  have hmA : join pl Q X ≠ A := fun h => hQA (h ▸ hsp.1)
+  have hmfix := σ.fixed_line_of_fixed_points hQ (hA X hX) hQX hsp.1 hsp.2
+  have hset : (σ.fixedPts.filter fun x => pl.inc x (join pl Q X)) = {Q, X} := by
+    ext y
+    simp only [mem_filter, Collineation.fixedPts, mem_univ, true_and, mem_insert, mem_singleton]
+    constructor
+    · rintro ⟨hy, hym⟩
+      rcases hcov y hy with h | h
+      · right; exact point_eq_of_two_lines pl hmA hym h hsp.2 hX
+      · left; exact h
+    · rintro (rfl | rfl)
+      · exact ⟨hQ, hsp.1⟩
+      · exact ⟨hA _ hX, hsp.2⟩
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  have h := σ.card_fixed_on_line_modEq 2 hσ _ hmfix
+  rw [hset, Finset.card_pair hQX] at h
+  unfold Nat.ModEq at h
+  omega
+
+end involution
+
 end Involution
 
 end Plane18
