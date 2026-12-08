@@ -504,7 +504,79 @@ theorem eblk_core (d : I → ZMod 3 → ℕ) (hle : ∀ i s, d i s ≤ 2)
   · have := hmem 2 1 hp hq; omega
   · have := hmem 1 2 hp hq; omega
 
+/-- Step (iii) of Lemma `c15Eblk`: three distinct elements of `ℤ₅` with sum `0` contain `0`. -/
+lemma zmod5_three (a b c : ZMod 5) (hab : a ≠ b) (hbc : b ≠ c) (hac : a ≠ c)
+    (h : a + b + c = 0) : a = 0 ∨ b = 0 ∨ c = 0 := by
+  revert a b c
+  decide
+
+/-- Step (ii) of Lemma `c15Eblk`: on a `t`-cycle `L, tL, t²L` with `f_{tℰ}(tL) = f_ℰ(L)`, the
+number of agreements `#{s : g(s+1) = g(s)}` is `3`, `1` or `0` according as `g = f_ℰ` takes one,
+two or three values on the cycle. -/
+lemma cycle_agree (g : ZMod 3 → Fin 3) :
+    ((univ.filter fun s => g (s + 1) = g s).card = 3 ↔ g 0 = g 1 ∧ g 1 = g 2) ∧
+    ((univ.filter fun s => g (s + 1) = g s).card = 0 ↔ g 0 ≠ g 1 ∧ g 1 ≠ g 2 ∧ g 0 ≠ g 2) ∧
+    ((univ.filter fun s => g (s + 1) = g s).card = 1 ↔
+      ¬ (g 0 = g 1 ∧ g 1 = g 2) ∧ ¬ (g 0 ≠ g 1 ∧ g 1 ≠ g 2 ∧ g 0 ≠ g 2)) := by
+  revert g
+  decide
+
 end Eblk
+
+section EblkB
+
+variable {I J : Type*} [Fintype I] [DecidableEq I] [Fintype J] [DecidableEq J]
+
+lemma delta_col (c : I → J → ZMod 3 → ℕ) (j : J) (b : ZMod 3) :
+    ∑ x, Bblk c x (j, b) * Bblk c x (j, b + 1) = deltaT (fun i => c i j) := by
+  rw [Fintype.sum_prod_type, deltaT]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  simp only [Bblk, blockDelta]
+  rw [← Equiv.sum_comp (Equiv.subLeft b)]
+  refine Finset.sum_congr rfl fun a _ => ?_
+  simp only [Equiv.subLeft_apply, sub_sub_cancel]
+  congr 2
+  ring
+
+lemma count_col (c : I → J → ZMod 3 → ℕ) (j : J) (b : ZMod 3) (v : ℕ) :
+    (univ.filter fun x => Bblk c x (j, b) = v).card =
+      ∑ i, (univ.filter fun s => c i j s = v).card := by
+  rw [Finset.card_filter, Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [Finset.card_filter, ← Equiv.sum_comp (Equiv.subLeft b)]
+  simp only [Bblk, Equiv.subLeft_apply, sub_sub_cancel]
+
+/-- Lemma `c15Eblk`, block column `j`: with (F3) on the column `(j, 0)` and `1 ≤ δ(ℰ, tℰ) ≤ 4`
+(steps (ii), (iii): the geometric input), `δ(ℰ, tℰ) ∈ {1,2,4}`, no block `c_{ij}` has three
+non-zero values, and the blocks of the column have one of the four distributions. -/
+theorem c15Eblk_col (c : I → J → ZMod 3 → ℕ) (j : J) (hle : ∀ i s, c i j s ≤ 2)
+    (hF3 : (univ.filter fun x => Bblk c x (j, 0) = 2).card = 2 ∧
+      (univ.filter fun x => Bblk c x (j, 0) = 1).card = 2)
+    (hδ : 1 ≤ ∑ x, Bblk c x (j, 0) * Bblk c x (j, 1) ∧
+      ∑ x, Bblk c x (j, 0) * Bblk c x (j, 1) ≤ 4) :
+    (∑ x, Bblk c x (j, 0) * Bblk c x (j, 1) = 1 ∨ ∑ x, Bblk c x (j, 0) * Bblk c x (j, 1) = 2 ∨
+        ∑ x, Bblk c x (j, 0) * Bblk c x (j, 1) = 4) ∧
+      (∀ i, n2 (c i j) + n1 (c i j) ≤ 2) ∧ Dist (fun i => c i j) := by
+  have hd := delta_col c j 0
+  rw [zero_add] at hd
+  rw [hd] at hδ ⊢
+  rw [count_col, count_col] at hF3
+  exact ((eblk_core (fun i => c i j) (fun i => hle i) hF3.1 hF3.2).2 hδ.1 hδ.2)
+
+/-- Lemma `c15Eblk`, block row `i` (by the dual plane: `Bᵀ` has the blocks `cT`). -/
+theorem c15Eblk_row (c : I → J → ZMod 3 → ℕ) (i : I) (hle : ∀ j s, c i j s ≤ 2)
+    (hF3 : (univ.filter fun e => Bblk c (i, 0) e = 2).card = 2 ∧
+      (univ.filter fun e => Bblk c (i, 0) e = 1).card = 2)
+    (hδ : 1 ≤ ∑ e, Bblk c (i, 0) e * Bblk c (i, 1) e ∧
+      ∑ e, Bblk c (i, 0) e * Bblk c (i, 1) e ≤ 4) :
+    (∑ e, Bblk c (i, 0) e * Bblk c (i, 1) e = 1 ∨ ∑ e, Bblk c (i, 0) e * Bblk c (i, 1) e = 2 ∨
+        ∑ e, Bblk c (i, 0) e * Bblk c (i, 1) e = 4) ∧
+      (∀ j, n2 (cT c j i) + n1 (cT c j i) ≤ 2) ∧ Dist (fun j => cT c j i) := by
+  have hT : ∀ e x, Bblk c x e = Bblk (cT c) e x := fun e x => by rw [Bblk_cT]
+  simp only [hT] at hF3 hδ ⊢
+  exact c15Eblk_col (cT c) i (fun j s => hle j (-s)) hF3 hδ
+
+end EblkB
 
 end C15
 
