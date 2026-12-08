@@ -194,6 +194,73 @@ theorem top_even (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ x) (τ 
 
 end Form
 
+section Blocks
+
+variable {K M : Type*} [Field K] [AddCommGroup M] [Module K M] [FiniteDimensional K M]
+
+/-- The nilpotency index: `ν^(b+1) = 0`, `ν^b ≠ 0`. -/
+lemma exists_index (ν : M →ₗ[K] M) (hn : ∃ n, ν ^ n = 0) (h0 : 0 < finrank K M) :
+    ∃ b, ν ^ (b + 1) = 0 ∧ ν ^ b ≠ 0 := by
+  classical
+  have hf : Nat.find hn ≠ 0 := by
+    intro h
+    have := Nat.find_spec hn
+    rw [h, pow_zero] at this
+    have hM : Subsingleton M := by
+      refine ⟨fun x y => ?_⟩
+      have hx := LinearMap.congr_fun this x
+      have hy := LinearMap.congr_fun this y
+      rw [Module.End.one_eq_id, LinearMap.id_apply, LinearMap.zero_apply] at hx hy
+      rw [hx, hy]
+    rw [finrank_zero_of_subsingleton] at h0
+    exact lt_irrefl 0 h0
+  obtain ⟨b, hb⟩ := Nat.exists_eq_succ_of_ne_zero hf
+  have hs := Nat.find_spec hn
+  rw [hb] at hs
+  exact ⟨b, hs, Nat.find_min hn (by omega)⟩
+
+lemma d_top (ν : M →ₗ[K] M) {b : ℕ} (ha : ν ^ (b + 1) = 0) :
+    d ν b = finrank K (LinearMap.range (ν ^ b)) := by
+  rw [d, inf_eq_right.mpr]
+  rintro _ ⟨x, rfl⟩
+  rw [LinearMap.mem_ker, ← mul_apply_eq_comp, ← pow_succ', ha, LinearMap.zero_apply]
+
+lemma one_le_d_top (ν : M →ₗ[K] M) {b : ℕ} (ha : ν ^ (b + 1) = 0) (hb : ν ^ b ≠ 0) :
+    1 ≤ d ν b := by
+  rw [d_top ν ha, Nat.one_le_iff_ne_zero, Ne, Submodule.finrank_eq_zero, LinearMap.range_eq_bot]
+  exact hb
+
+end Blocks
+
+section OneBlock
+
+variable {M : Type*} [AddCommGroup M] [Module (ZMod 3) M] [FiniteDimensional (ZMod 3) M]
+  {β : LinearMap.BilinForm (ZMod 3) M} {τ : M →ₗ[ZMod 3] M}
+
+/-- A unipotent isometry of a non-degenerate space with one Jordan block (`dim ker ν ≤ 1`):
+the dimension is odd. -/
+theorem odd_of_one_block (hs : ∀ x y, β x y = β y x) (hiso : ∀ x y, β (τ x) (τ y) = β x y)
+    (hnd : ∀ x, (∀ y, β x y = 0) → x = 0) (hn : ∃ n, (τ - 1) ^ n = 0)
+    (hc : finrank (ZMod 3) (LinearMap.ker (τ - 1)) ≤ 1) (h0 : 0 < finrank (ZMod 3) M) :
+    Odd (finrank (ZMod 3) M) := by
+  obtain ⟨b, ha, hb⟩ := exists_index (τ - 1) hn h0
+  have hd1 : ∀ i ∈ range (b + 1), d (τ - 1) i = 1 := by
+    intro i hi
+    have h1 := one_le_d_top (τ - 1) ha hb
+    have h2 := d_antitone (τ - 1) (show i ≤ b by simp at hi; omega)
+    have h3 := d_antitone (τ - 1) (Nat.zero_le i)
+    rw [d_zero] at h3
+    omega
+  have hdim := finrank_eq_sum_d_of_pow (τ - 1) ha
+  rw [sum_congr rfl hd1, sum_const, card_range, smul_eq_mul, mul_one] at hdim
+  have htop : finrank (ZMod 3) (LinearMap.range ((τ - 1) ^ b)) = 1 := by
+    rw [← d_top (τ - 1) ha]; exact hd1 b (by simp)
+  obtain ⟨-, -, he⟩ := top_even hs hiso hnd ha htop
+  rw [hdim]
+  exact he.add_one
+
+end OneBlock
+
 end Sym
 end Order5
 end Plane18
