@@ -65,3 +65,4 @@ import Plane18.Groups.PropFixed
 import Plane18.Cert.K17.Buckets
 import Plane18.Order3.Mendelsohn
 import Plane18.Groups.Multiplier
+import Plane18.Partial.Order19.RowTypes
